@@ -1,0 +1,2660 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wealth Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,400&family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Thai:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f0ede8;--surface:#fff;--border:#e0dbd0;
+  --txt:#161412;--muted:#6b6560;--faint:#b8b0a4;
+  --green:#1a5e34;--red:#b83232;--blue:#1a3575;--amber:#8b5e20;
+  --shadow:0 1px 2px rgba(22,20,18,.04);
+  --serif:'Playfair Display',Georgia,serif;
+  --sans:'Inter','Noto Sans Thai',system-ui,sans-serif;
+  --accent:#7c4f1a;
+}
+body{font-family:var(--sans);background:var(--bg);color:var(--txt);font-size:14px;line-height:1.6}
+
+/* HEADER */
+.hdr{background:var(--bg);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:99;backdrop-filter:blur(8px)}
+.hdr-inner{max-width:1300px;margin:0 auto;padding:0 28px;display:flex;align-items:center;gap:0;height:52px}
+.logo{font-family:'Noto Sans Thai','Inter',system-ui,sans-serif;font-style:normal;font-size:16px;font-weight:700;letter-spacing:-.3px;margin-right:40px;white-space:nowrap;color:var(--txt)}
+.tabs{display:flex;flex:1}
+.tab{border:none;background:none;cursor:pointer;font-family:var(--sans);font-size:12.5px;font-weight:500;
+  color:var(--muted);padding:0 14px;height:52px;border-bottom:1.5px solid transparent;transition:.15s;white-space:nowrap;letter-spacing:.01em}
+.tab:hover{color:var(--txt)}.tab.active{color:var(--txt);border-bottom-color:var(--txt)}
+.hdr-right{margin-left:auto;font-size:11.5px;color:var(--faint);white-space:nowrap}
+.eye-btn{border:none;background:none;cursor:pointer;padding:6px;border-radius:6px;
+  color:var(--muted);display:flex;align-items:center;transition:.15s;margin-left:12px;flex-shrink:0}
+.eye-btn:hover{background:var(--border);color:var(--txt)}
+/* Values hidden state — blur monetary values */
+.values-hidden .kpi-num,
+.values-hidden .hero-ed-num,
+.values-hidden .hero-ed-pnl,
+.values-hidden .hero-ed-note,
+.values-hidden .fund-card-val,
+.values-hidden .us-card-val,
+.values-hidden .bk-cur,
+.values-hidden .bk-tgt{filter:blur(7px);user-select:none}
+.kpi-num,.hero-ed-num,.hero-ed-pnl,.hero-ed-note,.fund-card-val,.us-card-val,.bk-cur,.bk-tgt{transition:filter .2s ease}
+
+/* LAYOUT */
+.pg{max-width:1300px;margin:0 auto;padding:36px 28px}
+.panel{display:none}.panel.active{display:block}
+.sec-hdr{margin-bottom:32px}
+.sec-num{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;
+  color:var(--faint);margin-bottom:6px}
+.sec-title{font-family:'Noto Sans Thai','Inter',system-ui,sans-serif;font-style:normal;font-weight:700;font-size:28px;
+  letter-spacing:-.5px;color:var(--txt);line-height:1.2}
+.sec-sub{font-size:12.5px;color:var(--muted);margin-top:4px;letter-spacing:.01em}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-bottom:20px}
+.row-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:24px;box-shadow:var(--shadow);margin-bottom:20px}
+.card-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+  margin-bottom:18px;color:var(--muted)}
+
+/* KPI CARD */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1px;margin-bottom:24px;
+  border:1px solid var(--border);border-radius:4px;overflow:hidden;background:var(--border)}
+.kpi{background:var(--surface);padding:20px 22px}
+.kpi.hero{padding:24px 26px;background:#faf9f6}
+.kpi-lbl{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;
+  color:var(--faint);margin-bottom:10px;font-family:'Inter',system-ui,sans-serif}
+.kpi-num{font-family:'Inter',system-ui,sans-serif;font-size:26px;font-weight:800;
+  font-variant-numeric:tabular-nums;letter-spacing:-.8px;line-height:1.15;color:var(--txt)}
+.kpi.hero .kpi-num{font-size:32px;letter-spacing:-1px;font-weight:800}
+.kpi-note{font-size:11.5px;margin-top:5px;color:var(--muted);font-weight:400;
+  font-family:'Inter',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.kpi-note.g{color:var(--green);font-weight:500}.kpi-note.r{color:var(--red);font-weight:500}.kpi-note.b{color:var(--blue);font-weight:500}
+
+/* CHART */
+.ch{position:relative;height:260px}.ch.tall{height:320px}.ch.sm{height:200px}
+
+/* TABLE */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:12px;font-weight:600;color:var(--muted);
+   padding:9px 12px;border-bottom:2px solid var(--border);text-align:left}
+td{padding:10px 12px;border-bottom:1px solid #f0ede4;font-size:13px}
+tr:last-child td{border-bottom:none}
+.nr{text-align:right;font-variant-numeric:tabular-nums;
+  font-family:'Inter',system-ui,sans-serif;letter-spacing:-.3px}
+.bold{font-weight:600}.g{color:var(--green)}.r{color:var(--red)}.m{color:var(--muted)}
+tr.tot td{font-weight:700;border-top:2px solid var(--border);background:#faf9f5}
+tr.tot .nr{font-size:14px}
+
+/* PROGRESS */
+.prog{margin:14px 0}
+.prog-hdr{display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px}
+.prog-lbl{font-weight:500}
+.prog-val{color:var(--muted);font-size:12px}
+.track{height:8px;background:#eee9df;border-radius:4px;overflow:hidden}
+.fill{height:100%;border-radius:4px}
+.fill.g{background:var(--green)}.fill.a{background:var(--amber)}.fill.b{background:var(--blue)}
+
+/* BUCKET */
+.bk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-bottom:20px}
+.bk{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:28px;box-shadow:var(--shadow)}
+.bk-icon{font-size:26px;margin-bottom:12px}
+.bk-name{font-size:15px;font-weight:700;margin-bottom:4px}
+.bk-desc{font-size:12px;color:var(--muted);margin-bottom:18px}
+.bk-val{font-family:'Inter',system-ui,sans-serif;font-size:30px;font-weight:700;
+  font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.bk-tgt{font-size:12px;color:var(--muted);margin:4px 0 14px}
+.bk-mo{font-size:12px;color:var(--blue);margin-top:10px;font-weight:500}
+.badge{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.05em;padding:3px 8px;border-radius:3px;margin-top:8px}
+.badge.ok{background:#f0fdf4;color:var(--green);border:1px solid #bbf7d0}
+.badge.wip{background:#fffbeb;color:var(--amber);border:1px solid #fde68a}
+
+/* YEAR FILTER TOGGLE */
+.yr-toggle{display:inline-flex;gap:0;border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-bottom:20px}
+.yr-btn{border:none;background:var(--surface);color:var(--muted);font-family:var(--sans);font-size:12px;
+  font-weight:600;padding:6px 20px;cursor:pointer;transition:.15s;letter-spacing:.03em}
+.yr-btn:hover{background:#f5f3ef;color:var(--txt)}.yr-btn.active{background:var(--txt);color:#fff}
+
+/* BUCKET EDITABLE */
+.bk-inp{border:1px solid transparent;background:transparent;font-family:'Inter',system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;font-weight:700;color:inherit;outline:none;border-radius:3px;
+  padding:2px 4px;-moz-appearance:textfield;transition:border-color .12s,background .12s}
+.bk-inp::-webkit-outer-spin-button,.bk-inp::-webkit-inner-spin-button{-webkit-appearance:none}
+.bk-inp:hover{border-color:#d4d0c8;background:rgba(255,255,255,.7)}
+.bk-inp:focus{border-color:#93c5fd;background:#eff6ff;color:#1d4ed8}
+.bk-inp.sz-val{font-size:28px;letter-spacing:-1px;width:180px}
+.bk-inp.sz-tgt{font-size:12px;width:130px;color:var(--muted);font-weight:400}
+.bk-inp.sz-mo{font-size:12px;width:100px;color:var(--blue)}
+.bk-save-bar{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+
+/* WATERFALL */
+.wf{display:flex;flex-direction:column}
+.wf-r{display:flex;align-items:center;padding:11px 0;border-bottom:1px solid var(--border)}
+.wf-r:last-child{border:none}
+.wf-l{flex:1;font-size:13px;color:#333}
+.wf-track{width:180px;height:7px;background:#eee9df;border-radius:4px;overflow:hidden;margin:0 14px}
+.wf-bar{height:100%;border-radius:4px}
+.wf-v{width:120px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:13px;
+  font-family:'Inter',system-ui,sans-serif;letter-spacing:-.3px}
+.wf-v.g{color:var(--green)}.wf-v.r{color:var(--red)}
+
+/* DIVIDER */
+hr.soft{border:none;border-top:1px solid var(--border);margin:20px 0}
+
+/* CHIP */
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;
+  padding:2px 8px;border-radius:3px;margin-left:6px;vertical-align:middle}
+.chip.pos{background:#f0fdf4;color:var(--green);border:1px solid #d1fae5}
+.chip.neg{background:#fef2f2;color:var(--red);border:1px solid #fecaca}
+
+/* CROSS-TAB LINK BUTTON */
+.xlink-btn{border:1px solid var(--border);background:var(--surface);color:var(--muted);
+  font-family:var(--sans);font-size:12px;font-weight:500;padding:6px 14px;border-radius:4px;
+  cursor:pointer;transition:.15s;white-space:nowrap}
+.xlink-btn:hover{background:var(--txt);color:#fff;border-color:var(--txt)}
+
+/* FUND CARDS GRID */
+.fund-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-bottom:20px}
+.fund-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:20px;box-shadow:var(--shadow);border-top-width:3px}
+.fund-card-name{font-size:13px;font-weight:700;margin-bottom:2px;line-height:1.3}
+.fund-card-type{font-size:11px;color:var(--muted);margin-bottom:14px}
+.fund-card-row{display:flex;justify-content:space-between;align-items:baseline;
+  padding:6px 0;border-bottom:1px solid #f0ede4}
+.fund-card-row:last-of-type{border:none}
+.fund-card-lbl{font-size:12px;color:var(--muted)}
+.fund-card-val{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;
+  font-family:'Inter',system-ui,sans-serif;letter-spacing:-.3px}
+.fund-alloc-wrap{margin:12px 0 8px}
+.fund-alloc-row{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px}
+.fund-alloc-track{height:6px;background:#eee9df;border-radius:3px;overflow:hidden;margin-bottom:3px}
+.fund-alloc-fill{height:100%;border-radius:3px}
+.fund-dca{font-size:12px;color:var(--blue);font-weight:500;margin-top:10px;
+  font-family:'Inter',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+
+/* BUDGET DETAIL TABLE */
+.bg-detail-tbl{width:100%;border-collapse:collapse;font-size:12px;min-width:1100px}
+.bg-detail-tbl th{padding:10px 10px;font-size:11px;font-weight:600;
+  color:#fff;text-align:right;white-space:nowrap;position:sticky;top:0}
+.bg-detail-tbl th:first-child,.bg-detail-tbl th:nth-child(2){text-align:left}
+.bg-detail-tbl th.th-hdr{background:#1a2744;text-align:center;letter-spacing:.04em}
+.bg-detail-tbl td{padding:8px 10px;border-bottom:1px solid #f5f3ee;white-space:nowrap;
+  font-variant-numeric:tabular-nums;font-family:'Inter',system-ui,sans-serif}
+.bg-detail-tbl td:first-child{font-size:11px;color:var(--muted);padding-left:20px}
+.bg-detail-tbl td:nth-child(2){font-size:12px;font-weight:500;color:var(--txt)}
+.bg-detail-tbl td:not(:first-child):not(:nth-child(2)){text-align:right;letter-spacing:-.2px}
+.bg-detail-tbl .sec-row td{font-weight:700;font-size:12px}
+.bg-detail-tbl .sec-row td:first-child{padding-left:12px;font-size:12px;color:#fff}
+.bg-detail-tbl .tot-row td{font-weight:700;border-top:2px solid rgba(255,255,255,.3);font-size:12px}
+.bg-detail-tbl .tot-row td:first-child{color:#fff}
+.bg-detail-tbl .sec-income .sec-row td,.bg-detail-tbl .sec-income .tot-row td{background:#1a6b3a;color:#fff}
+.bg-detail-tbl .sec-income td.zero,.bg-detail-tbl .sec-savings td.zero,.bg-detail-tbl .sec-fixed td.zero,.bg-detail-tbl .sec-variable td.zero{color:#ccc}
+.bg-detail-tbl .sec-savings .sec-row td,.bg-detail-tbl .sec-savings .tot-row td{background:#1e3a8a;color:#fff}
+.bg-detail-tbl .sec-fixed .sec-row td,.bg-detail-tbl .sec-fixed .tot-row td{background:#92600a;color:#fff}
+.bg-detail-tbl .sec-variable .sec-row td,.bg-detail-tbl .sec-variable .tot-row td{background:#c0392b;color:#fff}
+.bg-detail-tbl .net-row td{background:#1a2744;color:#fff;font-weight:700;font-size:13px}
+.bg-detail-tbl .net-row td.pos{color:#6ee7b7}.bg-detail-tbl .net-row td.neg{color:#fca5a5}
+
+/* BUDGET EDITABLE INPUT */
+.bg-inp{width:72px;border:1px solid transparent;background:transparent;
+  font-family:'Inter',system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  font-size:12px;text-align:right;color:inherit;padding:3px 4px;
+  border-radius:3px;outline:none;letter-spacing:-.2px;
+  -moz-appearance:textfield}
+.bg-inp::-webkit-outer-spin-button,.bg-inp::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.bg-inp:hover{border-color:#d4d0c8;background:rgba(255,255,255,.6)}
+.bg-inp:focus{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:600}
+.bg-detail-tbl td.cell-edit{padding:3px 6px}
+
+/* LEGEND */
+.leg-dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.leg-txt{font-size:12px;color:var(--muted);margin-right:10px}
+
+/* NUMERIC GLOBAL — ตัวเลขทุกที่ใช้ Inter */
+.num-display, [id^="ov-"], [id^="p-"], [id^="t-"], [id^="bg-"], [id^="bk-"]{
+  font-family:'Inter',system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+/* Bucket monthly text */
+.bk-mo{font-family:'Inter',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+/* Progress value text */
+.prog-val{font-family:'Inter',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+
+/* TAX FORM */
+.tax-form{display:flex;flex-direction:column;gap:0}
+.tf-section{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--muted);padding:10px 0 4px;border-bottom:1px solid var(--border);margin-bottom:4px}
+.tf-row{display:flex;align-items:center;padding:8px 0;border-bottom:1px solid #f5f3ee;gap:12px}
+.tf-lbl{flex:1;font-size:13px;color:var(--txt)}
+.tf-lbl small{color:var(--muted);font-size:11px}
+.tf-inp-wrap{display:flex;align-items:center;gap:6px}
+.tf-inp{width:130px;padding:5px 8px;border:1px solid var(--border);border-radius:4px;
+  font-family:'Inter',sans-serif;font-size:13px;font-variant-numeric:tabular-nums;text-align:right;
+  background:var(--surface);outline:none}
+.tf-inp:focus{border-color:#1e3a8a;box-shadow:0 0 0 2px rgba(30,58,138,.12)}
+.tf-editable{border-color:#1e3a8a;background:#f0f4ff}
+.tf-auto{background:none}
+.tf-calc{font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums;font-size:13px;
+  color:var(--muted);width:130px;text-align:right}
+.tf-unit{font-size:11px;color:var(--muted);white-space:nowrap}
+.tf-result{margin-top:16px;background:#0f172a;border-radius:6px;padding:16px}
+.tf-result-row{display:flex;justify-content:space-between;padding:6px 0;
+  color:#e2e8f0;font-size:13px;border-bottom:1px solid rgba(255,255,255,.06)}
+.tf-result-row:last-child{border:none;font-size:15px;padding-top:10px}
+.tf-result-val{font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
+.tf-result-val.r{color:#fca5a5}.tf-result-val.g{color:#6ee7b7}
+
+/* FUND CARD EDITABLE INPUT */
+.fund-inp{width:100%;border:1px solid transparent;background:transparent;
+  font-family:'Inter',system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  font-size:13px;font-weight:600;text-align:right;color:inherit;
+  padding:2px 4px;border-radius:3px;outline:none;letter-spacing:-.3px;
+  -moz-appearance:textfield}
+.fund-inp::-webkit-outer-spin-button,.fund-inp::-webkit-inner-spin-button{-webkit-appearance:none}
+.fund-inp:hover{border-color:#d4d0c8;background:rgba(255,255,255,.7)}
+.fund-inp:focus{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:700}
+.fund-inp.dca-inp{color:var(--blue);width:90px}
+.pf-save-bar{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+
+/* US STOCKS SECTION */
+.us-stock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:20px}
+.us-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:16px;box-shadow:var(--shadow);border-top:3px solid #1d4ed8}
+.us-card-ticker{font-size:16px;font-weight:800;letter-spacing:-.3px;color:#1d4ed8}
+.us-card-theme{font-size:11px;color:var(--muted);margin-bottom:12px;margin-top:2px}
+.us-card-row{display:flex;justify-content:space-between;align-items:baseline;
+  padding:4px 0;border-bottom:1px solid #f5f3ee;font-size:12px}
+.us-card-row:last-of-type{border:none}
+.us-card-lbl{color:var(--muted)}
+.us-card-val{font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums;font-weight:600;font-size:12px}
+.us-loading{font-size:13px;color:var(--muted);padding:20px;text-align:center}
+.us-action{font-size:10px;padding:2px 7px;border-radius:3px;font-weight:700;
+  background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;white-space:nowrap}
+
+/* EDITORIAL HERO */
+.hero-ed{display:grid;grid-template-columns:1fr 1fr;gap:0;
+  padding:32px 0 28px;margin-bottom:28px;
+  border-top:2px solid var(--txt);border-bottom:1px solid var(--border);
+  position:relative}
+.hero-ed::after{content:'';position:absolute;left:50%;top:20px;bottom:20px;
+  width:1px;background:var(--border);pointer-events:none}
+.hero-ed-l{padding-right:52px}
+.hero-ed-r{padding-left:52px}
+.hero-ed-cat{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;
+  color:var(--faint);margin-bottom:12px;font-family:'Inter',system-ui,sans-serif}
+.hero-ed-num{font-family:'Inter',system-ui,sans-serif;font-size:48px;font-weight:800;
+  font-variant-numeric:tabular-nums;letter-spacing:-2px;color:var(--txt);line-height:1}
+.hero-ed-pnl{font-size:13.5px;font-weight:700;font-family:'Inter',system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;letter-spacing:-.3px;margin-top:10px;color:var(--green)}
+.hero-ed-note{font-size:12px;color:var(--muted);margin-top:5px;
+  font-family:'Inter',system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.1px}
+.hero-ed-sub{font-size:11px;color:var(--faint);margin-top:8px;
+  font-family:'Inter',system-ui,sans-serif;letter-spacing:.01em}
+.hero-ed-tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;padding:2px 8px;border-radius:2px;margin-bottom:10px;
+  background:rgba(124,79,26,.08);color:var(--accent);border:1px solid rgba(124,79,26,.18)}
+
+/* CHART LAYOUT */
+.chart-main{display:grid;grid-template-columns:3fr 2fr;gap:20px;margin-bottom:20px}
+
+/* RESPONSIVE */
+/* FIRE TAB */
+.fire-layout{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start;margin-bottom:20px}
+.fire-inp{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:4px;font-size:14px;font-weight:600;background:var(--surface);color:var(--txt)}
+.fire-inp:focus{outline:none;border-color:#1d4ed8;box-shadow:0 0 0 2px rgba(29,78,216,.1)}
+.fire-scenario-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.fire-middle-row{display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-bottom:12px}
+.fire-middle-row>*{min-width:0}
+.fire-al-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:16px 18px}
+.fire-proj-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:16px 18px;min-height:280px;display:flex;flex-direction:column}
+.fire-milestone-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.fire-milestone-tbl th{padding:8px 14px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--surface)}
+.fire-milestone-tbl td{padding:10px 14px;border-bottom:1px solid var(--border)}
+.fire-milestone-tbl tr:last-child td{border-bottom:none}
+.fire-milestone-tbl tr.fire-row td{background:#eff6ff;font-weight:700;color:#1d4ed8}
+@media(max-width:900px){
+  .row2,.row3,.row-4{grid-template-columns:1fr}
+  .bk-grid{grid-template-columns:1fr}
+  .kpi-grid{grid-template-columns:repeat(2,1fr);background:none;border:none;gap:8px}
+  .kpi{border:1px solid var(--border);border-radius:4px}
+  .chart-main{grid-template-columns:1fr}
+  .hdr-inner{gap:4px}
+  .tab{padding:0 10px;font-size:12px}
+  .fire-layout{grid-template-columns:1fr}
+  .fire-middle-row{grid-template-columns:1fr}
+  .fire-scenario-grid{grid-template-columns:1fr}
+}
+@media(max-width:700px){
+  .hero-ed{grid-template-columns:1fr}
+  .hero-ed::after{display:none}
+  .hero-ed-l{padding-right:0;border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:24px}
+  .hero-ed-r{padding-left:0}
+  .hero-ed-num{font-size:36px}
+}
+</style>
+</head>
+
+<body>
+<header class="hdr">
+  <div class="hdr-inner">
+    <span class="logo">Wealth</span>
+    <nav class="tabs">
+      <button class="tab active" data-tab="overview">ภาพรวม</button>
+      <button class="tab" data-tab="portfolio">พอร์ตลงทุน</button>
+      <button class="tab" data-tab="budget">งบประมาณ 2026</button>
+      <button class="tab" data-tab="buckets">Bucket System</button>
+      <button class="tab" data-tab="fire">FIRE</button>
+      <button class="tab" data-tab="tax">ภาษี</button>
+    </nav>
+    <button class="eye-btn" id="eye-btn" onclick="toggleValues()" title="แสดง/ซ่อนยอดเงิน">
+      <svg id="eye-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+      </svg>
+    </button>
+    <span class="hdr-right" id="hdate"></span>
+  </div>
+</header>
+
+<main>
+<!-- ════════════════ OVERVIEW ════════════════ -->
+<div id="tab-overview" class="panel active pg">
+  <div class="sec-hdr">
+    <span class="sec-num">01 — Overview</span>
+    <div class="sec-title">ภาพรวมการเงิน</div>
+    <div class="sec-sub">Wealth snapshot · ติดตามสุขภาพการเงินแบบ real-time</div>
+  </div>
+
+  <!-- ── Editorial Hero: Current + Projected ──────────────────── -->
+  <div class="hero-ed">
+    <div class="hero-ed-l">
+      <div class="hero-ed-cat">มูลค่าพอร์ตรวม</div>
+      <div class="hero-ed-num" id="ov-val">—</div>
+      <div class="hero-ed-pnl" id="ov-pnl">—</div>
+      <div class="hero-ed-note" id="ov-ret">—</div>
+      <div class="hero-ed-sub">กองทุนไทย + เงินสด · แก้ไขได้ที่แท็บพอร์ต</div>
+    </div>
+    <div class="hero-ed-r">
+      <div class="hero-ed-tag">Projected</div>
+      <div class="hero-ed-cat">มูลค่าพอร์ตที่จะเป็น · สิ้นปี 2026</div>
+      <div class="hero-ed-num" id="ov-proj">—</div>
+      <div class="hero-ed-note" id="ov-proj-note">—</div>
+      <div class="hero-ed-sub" id="ov-proj-sub">ปัจจุบัน + แผนลงทุนทั้งปี</div>
+    </div>
+  </div>
+  <!-- Hidden elements preserved for JS compatibility -->
+  <span id="ov-thb" style="display:none"></span>
+  <span id="ov-dca" style="display:none"></span>
+
+  <!-- ── Secondary KPIs (connected grid) ──────────────────────── -->
+  <div class="kpi-grid" style="margin-bottom:24px">
+    <div class="kpi">
+      <div class="kpi-lbl">รายได้สุทธิ / เดือน</div>
+      <div class="kpi-num" id="ov-inc">—</div>
+      <div class="kpi-note">net salary</div>
+      <div class="kpi-note r" id="ov-wht-mo" style="margin-top:2px">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">ลงทุน ปีนี้</div>
+      <div class="kpi-num" id="ov-sav">—</div>
+      <div class="kpi-note" id="ov-srate">—</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Cash on hand</div>
+      <div class="kpi-num" id="ov-cash">—</div>
+      <div class="kpi-note" id="ov-cash-note">เงินสด / รอลงทุน</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">ภาษีคืนที่รอรับ</div>
+      <div class="kpi-num g" id="ov-refund">—</div>
+      <div class="kpi-note" id="ov-effrate">—</div>
+    </div>
+  </div>
+
+  <!-- ── Charts ─────────────────────────────────────────────── -->
+  <div class="chart-main">
+    <div class="card">
+      <div class="card-title">กระแสเงินสดรายเดือน 2026</div>
+      <div class="ch"><canvas id="ov-cashflow"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">การจัดสรรรายได้ประจำปี</div>
+      <div class="ch"><canvas id="ov-alloc"></canvas></div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:0">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <div class="card-title" style="margin:0">สัดส่วนพอร์ตรวม</div>
+      <span style="font-size:11px;color:var(--muted)">กองทุนไทย + เงินสด</span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center">
+      <div class="ch sm"><canvas id="ov-pie"></canvas></div>
+      <div id="ov-pie-legend" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ════════════════ PORTFOLIO ════════════════ -->
+<div id="tab-portfolio" class="panel pg">
+  <div class="sec-hdr" style="display:flex;align-items:flex-start;justify-content:space-between">
+    <div>
+      <span class="sec-num">02 — Portfolio</span>
+      <div class="sec-title">พอร์ตลงทุน</div>
+      <div class="sec-sub">Thailand &amp; Global Funds · DCA Strategy</div>
+    </div>
+    <button class="xlink-btn" onclick="switchTab('budget')" style="margin-top:4px">งบประมาณ →</button>
+  </div>
+
+  <div class="kpi-grid" style="margin-bottom:24px">
+    <div class="kpi">
+      <div class="kpi-lbl">มูลค่าพอร์ตรวมทั้งหมด</div>
+      <div class="kpi-num" id="p-total">—</div>
+      <div class="kpi-note" id="p-total-note">Thai ESG + US Stock + เงินสด</div>
+    </div>
+    <div class="kpi"><div class="kpi-lbl">ต้นทุนรวม</div><div class="kpi-num" id="p-cost">—</div></div>
+    <div class="kpi"><div class="kpi-lbl">มูลค่ากองทุน</div><div class="kpi-num" id="p-val">—</div></div>
+    <div class="kpi"><div class="kpi-lbl">กำไร / ขาดทุน</div><div class="kpi-num g" id="p-pnl">—</div><div class="kpi-note g" id="p-ret">—</div></div>
+  </div>
+
+  <!-- Thai Fund Detail Cards -->
+  <div class="pf-save-bar">
+    <div style="font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.02em">กองทุนไทย / ออม</div>
+    <span style="font-size:11px;color:var(--green);font-weight:600;background:#f0fdf4;border:1px solid #bbf7d0;padding:2px 8px;border-radius:3px">✏️ แก้ไขได้ทันที</span>
+    <span id="pf-dirty-dot" style="display:none;font-size:11px;color:var(--red);font-weight:600;background:#fef2f2;border:1px solid #fecaca;padding:2px 8px;border-radius:3px">● มีการเปลี่ยนแปลง</span>
+    <button class="xlink-btn" id="pf-save-btn" onclick="saveFunds()" style="font-weight:600">💾 Save</button>
+    <button class="xlink-btn" onclick="resetFunds()">↺ Reset</button>
+  </div>
+  <div class="fund-grid" id="fund-cards"></div>
+
+  <!-- US Stock Holdings from localhost:8080 -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin:24px 0 8px">
+    <div style="font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.02em">🇺🇸 US Stocks (live)</div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span id="us-updated" style="font-size:11px;color:var(--muted)"></span>
+      <button class="xlink-btn" onclick="loadUSPortfolio()" id="us-refresh-btn">↻ Refresh</button>
+    </div>
+  </div>
+  <div id="us-stock-section">
+    <div class="us-loading">กำลังโหลดข้อมูล US Stocks จาก localhost:8080…</div>
+  </div>
+  <div id="us-summary-bar" style="display:none;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:16px;margin-bottom:20px">
+    <div class="row-4" style="margin:0">
+      <div>
+        <div class="kpi-lbl">US Market Value</div>
+        <div class="kpi-num" id="us-mv-thb">—</div>
+        <div class="kpi-note" id="us-mv-usd" style="font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums">—</div>
+      </div>
+      <div>
+        <div class="kpi-lbl">US Cost Basis</div>
+        <div class="kpi-num" id="us-cost-thb">—</div>
+        <div class="kpi-note" id="us-cost-usd" style="font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums">—</div>
+      </div>
+      <div>
+        <div class="kpi-lbl">US P&amp;L</div>
+        <div class="kpi-num g" id="us-pnl-thb">—</div>
+        <div class="kpi-note" id="us-pnl-usd" style="font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums">—</div>
+      </div>
+      <div><div class="kpi-lbl">อัตราแลกเปลี่ยน</div><div class="kpi-num" id="us-fx">—</div></div>
+    </div>
+  </div>
+
+  <div class="row2">
+    <div class="card">
+      <div class="card-title">สัดส่วนจริง vs เป้าหมาย (%)</div>
+      <div class="ch"><canvas id="p-alloc"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">DCA รายเดือน — แยกตามกองทุน (฿)</div>
+      <div class="ch"><canvas id="p-dca"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ BUDGET ════════════════ -->
+<div id="tab-budget" class="panel pg">
+  <div class="sec-hdr" style="display:flex;align-items:flex-start;justify-content:space-between">
+    <div>
+      <span class="sec-num">03 — Budget</span>
+      <div class="sec-title" id="bg-year-title">งบประมาณ 2026</div>
+      <div class="sec-sub">รายรับ · รายจ่าย · ออม รายเดือน</div>
+    </div>
+    <button class="xlink-btn" onclick="switchTab('portfolio')" style="margin-top:4px">พอร์ตลงทุน →</button>
+  </div>
+
+  <!-- Year Filter -->
+  <div class="yr-toggle">
+    <button class="yr-btn active" id="yr-2026" onclick="switchBudgetYear(2026)">2026</button>
+    <button class="yr-btn" id="yr-2027" onclick="switchBudgetYear(2027)">2027</button>
+  </div>
+
+  <div class="row2">
+    <div class="card">
+      <div class="card-title">รายรับ · ออม+ลงทุน · ค่าคงที่ · ผันแปร</div>
+      <div class="ch tall"><canvas id="bg-main"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Net Cash Flow รายเดือน</div>
+      <div class="ch tall"><canvas id="bg-net"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Full Detail Table -->
+  <div class="card" style="padding:0;overflow:hidden">
+    <div style="padding:18px 24px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:10px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="card-title" style="margin:0" id="bg-detail-title">Monthly Budget 2026 — รายละเอียดทุกรายการ</div>
+        <span style="font-size:11px;color:var(--green);font-weight:600;background:#f0fdf4;border:1px solid #bbf7d0;padding:2px 8px;border-radius:3px">✏️ แก้ไขได้ทันที</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div>
+          <span class="leg-dot" style="background:#1a6b3a"></span><span class="leg-txt">รายรับ</span>
+          <span class="leg-dot" style="background:#1e3a8a"></span><span class="leg-txt">ออม+ลงทุน</span>
+          <span class="leg-dot" style="background:#b45309"></span><span class="leg-txt">คงที่</span>
+          <span class="leg-dot" style="background:#c0392b"></span><span class="leg-txt">ผันแปร</span>
+        </div>
+        <span id="bg-dirty-dot" style="display:none;font-size:11px;color:var(--red);font-weight:600;
+          background:#fef2f2;border:1px solid #fecaca;padding:2px 8px;border-radius:3px">● มีการเปลี่ยนแปลง</span>
+        <button class="xlink-btn" id="bg-save-btn" onclick="saveBudget()" style="font-weight:600">💾 Save</button>
+        <button class="xlink-btn" onclick="exportBudgetExcel()">📥 Export Excel</button>
+        <button class="xlink-btn" onclick="resetBudget()">↺ Reset</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+      <table class="bg-detail-tbl" id="bg-detail"></table>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ BUCKETS ════════════════ -->
+<div id="tab-buckets" class="panel pg">
+  <div class="sec-hdr">
+    <span class="sec-num">04 — Buckets</span>
+    <div class="sec-title">Bucket System</div>
+    <div class="sec-sub">แบ่งเงินตามวัตถุประสงค์ · EF / Travel / DCA Cash</div>
+  </div>
+
+  <div class="bk-save-bar">
+    <span style="font-size:11px;color:var(--green);font-weight:600;background:#f0fdf4;border:1px solid #bbf7d0;padding:2px 8px;border-radius:3px">✏️ แก้ไขได้ทันที</span>
+    <span id="bk-dirty-dot" style="display:none;font-size:11px;color:var(--red);font-weight:600;background:#fef2f2;border:1px solid #fecaca;padding:2px 8px;border-radius:3px">● มีการเปลี่ยนแปลง</span>
+    <button class="xlink-btn" id="bk-save-btn" onclick="saveBuckets()" style="font-weight:600">💾 Save</button>
+    <button class="xlink-btn" onclick="resetBuckets()">↺ Reset</button>
+  </div>
+  <div class="bk-grid" id="bk-grid"></div>
+
+  <div class="card">
+    <div class="card-title">ความคืบหน้าแต่ละ Bucket</div>
+    <div id="bk-prog"></div>
+  </div>
+</div>
+
+<!-- ════════════════ FIRE PLANNING ════════════════ -->
+<div id="tab-fire" class="panel pg">
+  <div class="sec-hdr" style="display:flex;align-items:flex-start;justify-content:space-between">
+    <div>
+      <span class="sec-num">05 — FIRE</span>
+      <div class="sec-title">FIRE Planning</div>
+      <div class="sec-sub">Financial Independence · Retire Early · Compound Interest Projections</div>
+    </div>
+    <span id="fire-level-badge" style="font-size:11px;font-weight:700;padding:4px 12px;border-radius:4px;
+      background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;white-space:nowrap;margin-top:4px">Level 2 — Accumulation</span>
+  </div>
+
+  <!-- Save bar -->
+  <div class="pf-save-bar" style="margin-bottom:16px">
+    <div style="font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.02em">Assumptions</div>
+    <span style="font-size:11px;color:var(--green);font-weight:600;background:#f0fdf4;border:1px solid #bbf7d0;padding:2px 8px;border-radius:3px">✏️ แก้ไขได้</span>
+    <span id="fire-dirty-dot" style="display:none;font-size:11px;color:var(--red);font-weight:600;background:#fef2f2;border:1px solid #fecaca;padding:2px 8px;border-radius:3px">● ยังไม่ได้ save</span>
+    <button class="xlink-btn" id="fire-save-btn" onclick="saveFire()" style="font-weight:600">💾 Save</button>
+    <button class="xlink-btn" onclick="resetFire()">↺ Reset</button>
+  </div>
+
+  <!-- 2-column: Assumptions | KPIs + Progress -->
+  <div class="fire-layout">
+
+    <!-- LEFT: Assumptions card -->
+    <div class="card" style="margin:0">
+      <div class="card-title">ตัวแปร</div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+            <label style="font-size:12px;font-weight:600;color:var(--muted)">พอร์ตปัจจุบัน (฿)</label>
+            <button onclick="fireSyncPortfolio()" style="font-size:10px;padding:2px 8px;border:1px solid var(--border);
+              border-radius:3px;background:none;cursor:pointer;color:var(--muted);font-weight:600;
+              transition:.15s" onmouseenter="this.style.background='var(--border)'" onmouseleave="this.style.background='none'">↻ ซิงค์</button>
+          </div>
+          <input type="text" inputmode="numeric" id="fire-portfolio" class="fire-inp" oninput="fmtFireInp(this);fireDirty();recalcFire()">
+          <div style="font-size:11px;color:var(--muted);margin-top:3px" id="fire-portfolio-note">auto จาก portfolio</div>
+        </div>
+
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:5px">ค่าใช้จ่าย/เดือน (฿)
+            <span style="font-weight:400;color:#94a3b8">ไม่รวมแม่</span></label>
+          <input type="text" inputmode="numeric" id="fire-expenses" class="fire-inp" oninput="fmtFireInp(this);fireDirty();recalcFire()">
+        </div>
+
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:5px">ค่าแม่/เดือน (฿)
+            <span style="font-weight:400;color:#94a3b8">ถาวร</span></label>
+          <input type="text" inputmode="numeric" id="fire-mom" class="fire-inp" value="" placeholder="0" oninput="fmtFireInp(this);fireDirty();recalcFire()">
+        </div>
+
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:5px">ออม/ลงทุนเพิ่ม/เดือน (฿)</label>
+          <input type="text" inputmode="numeric" id="fire-monthly-save" class="fire-inp" oninput="fmtFireInp(this);fireDirty();recalcFire()">
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:5px">ผลตอบแทน/ปี (%)</label>
+            <input type="number" id="fire-rate" class="fire-inp" value="7" step="0.5" oninput="fireDirty();recalcFire()">
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:5px">อายุปัจจุบัน</label>
+            <input type="number" id="fire-current-age" class="fire-inp" value="30" oninput="fireDirty();recalcFire()">
+          </div>
+        </div>
+
+      </div>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);
+        font-size:11px;color:var(--muted);line-height:1.7">
+        FIRE Number = (ค่าใช้จ่าย + ค่าแม่) × 12 × 25<br>
+        SWR = 4% · พอร์ตที่ดอกเบี้ยครอบค่าใช้จ่ายได้ตลอดไป
+      </div>
+    </div>
+
+    <!-- RIGHT: KPIs + Progress -->
+    <div>
+      <div class="kpi-grid" style="margin-bottom:16px;grid-template-columns:repeat(5,minmax(0,1fr))">
+        <div class="kpi">
+          <div class="kpi-lbl">FIRE Number</div>
+          <div class="kpi-num" id="fire-target">—</div>
+          <div class="kpi-note" id="fire-target-note">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">พอร์ตปัจจุบัน</div>
+          <div class="kpi-num" id="fire-current">—</div>
+          <div class="kpi-note" id="fire-pct">— % ของ FIRE</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">อีกกี่ปีถึง FIRE</div>
+          <div class="kpi-num" id="fire-years">—</div>
+          <div class="kpi-note" id="fire-year-target">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Coast FIRE Number</div>
+          <div class="kpi-num" id="coast-fire-num">—</div>
+          <div class="kpi-note" id="coast-fire-note">—</div>
+        </div>
+        <div class="kpi" style="border-left:3px solid #1D9E75;padding-left:19px">
+          <div class="kpi-lbl">Freedom Ratio</div>
+          <div class="kpi-num" id="fire-freedom-ratio" style="color:#1D9E75">—</div>
+          <div class="kpi-note">passive vs ค่าใช้จ่าย</div>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div class="card" style="margin:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span style="font-size:13px;font-weight:700;color:var(--txt)">ความคืบหน้า FIRE</span>
+          <span style="font-size:16px;font-weight:800;color:#1d4ed8" id="fire-pct-label">0%</span>
+        </div>
+        <div style="height:10px;background:var(--border);border-radius:5px;overflow:hidden;margin-bottom:8px">
+          <div id="fire-progress-bar" style="height:100%;background:linear-gradient(90deg,#1d4ed8,#7c3aed);
+            border-radius:5px;width:0%;transition:width .8s ease"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)">
+          <span>฿0</span>
+          <span id="fire-half-label">50% · —</span>
+          <span id="fire-target-small">FIRE: —</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Middle row: Asset Liberty + Projection -->
+  <div class="fire-middle-row">
+
+    <!-- LEFT: Asset Liberty card -->
+    <div class="fire-al-card">
+      <div style="font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Asset Liberty</div>
+      <div id="fire-al-level-num" style="font-size:24px;font-weight:800;color:var(--txt);line-height:1;margin-bottom:8px">Level 2</div>
+      <div style="margin-bottom:16px">
+        <span id="fire-al-level-pill" style="display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:3px 12px;border-radius:20px;background:#E6F1FB;color:#0C447C">Accumulation</span>
+      </div>
+
+      <!-- Progress bar -->
+      <div style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+          <span style="font-size:11px;color:var(--muted)">ความคืบหน้า FIRE</span>
+          <span id="fire-al-ratio-pct" style="font-size:12px;font-weight:600;color:#1D9E75">—</span>
+        </div>
+        <div style="height:6px;background:var(--border);border-radius:3px;overflow:hidden">
+          <div id="fire-al-progress-fill" style="height:6px;border-radius:3px;background:#1D9E75;width:0%;transition:width .4s ease"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:4px">
+          <span>฿0</span>
+          <span id="fire-al-target-label">FIRE —</span>
+        </div>
+      </div>
+
+      <!-- Status -->
+      <div style="border-top:1px solid var(--border);padding-top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:11px;color:var(--muted)">สถานะ</span>
+          <span id="fire-al-status-pill"></span>
+        </div>
+        <div id="fire-al-status-desc" style="font-size:12px;color:var(--muted);line-height:1.6"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Projection chart -->
+    <div class="fire-proj-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <div class="card-title" style="margin:0">Projection — 3 Scenarios</div>
+        <span style="font-size:11px;color:var(--muted)">Conservative 5% · Base · Optimistic 9%</span>
+      </div>
+      <div class="ch" style="flex:1;min-height:220px">
+        <canvas id="fire-chart"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 3 Scenario cards -->
+  <div class="fire-scenario-grid" id="fire-scenarios"></div>
+
+  <!-- Milestones table -->
+  <div class="card" style="margin-bottom:0">
+    <div class="card-title">Milestones</div>
+    <div id="fire-milestones"></div>
+  </div>
+</div>
+
+<!-- ════════════════ TAX ════════════════ -->
+<div id="tab-tax" class="panel pg">
+  <div class="sec-hdr" style="display:flex;align-items:flex-start;justify-content:space-between">
+    <div>
+      <span class="sec-num">06 — Tax Planning</span>
+      <div class="sec-title">วางแผนภาษี 2569</div>
+      <div class="sec-sub">แก้ไขตัวเลขได้โดยตรง · คำนวณอัตโนมัติ</div>
+    </div>
+    <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+      color:var(--green);background:#f0fdf4;border:1px solid #bbf7d0;padding:3px 10px;
+      border-radius:2px;margin-top:4px">Live</span>
+  </div>
+
+  <!-- Result KPIs (auto-updated) -->
+  <div class="kpi-grid" style="margin-bottom:24px">
+    <div class="kpi hero"><div class="kpi-lbl">รายได้สุทธิ (Taxable)</div><div class="kpi-num" id="t-net-taxable">—</div><div class="kpi-note" id="t-net-pct">—</div></div>
+    <div class="kpi"><div class="kpi-lbl">ลดหย่อนรวม</div><div class="kpi-num" id="t-deduct">—</div><div class="kpi-note" id="t-dsub">—</div></div>
+    <div class="kpi"><div class="kpi-lbl">ภาษีที่ต้องจ่าย</div><div class="kpi-num r" id="t-tax">—</div><div class="kpi-note r" id="t-eff">—</div></div>
+    <div class="kpi"><div class="kpi-lbl">ภาษีคืน / จ่ายเพิ่ม</div><div class="kpi-num g" id="t-refund">—</div><div class="kpi-note g" id="t-refund-note">WHT > ภาษีจริง ✓</div></div>
+  </div>
+
+  <div class="row2">
+    <!-- Editable Input Form -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+        <div class="card-title" style="margin:0">ข้อมูลรายได้และลดหย่อน</div>
+        <div style="display:flex;gap:8px">
+          <button class="xlink-btn" id="tx-save-btn" onclick="saveTax()" style="font-weight:600">💾 Save</button>
+          <button class="xlink-btn" onclick="resetTax()">Reset ค่าเดิม</button>
+        </div>
+      </div>
+      <div class="tax-form">
+        <div class="tf-section">รายได้</div>
+        <div class="tf-row">
+          <label class="tf-lbl">เงินเดือนต่อปี (Gross)</label>
+          <div class="tf-inp-wrap"><input class="tf-inp" id="ti-gross" type="text" inputmode="numeric"
+            onfocus="txFocus(this)" onblur="txBlur(this)" oninput="calcTax()"><span class="tf-unit">บาท</span></div>
+        </div>
+
+        <div class="tf-section" style="margin-top:16px">ค่าลดหย่อนมาตรฐาน</div>
+        <div class="tf-row">
+          <label class="tf-lbl">ค่าใช้จ่าย 50% <small>(max 100,000)</small></label>
+          <div class="tf-inp-wrap tf-auto"><span id="td-exp" class="tf-calc">100,000</span><span class="tf-unit">คำนวณอัตโนมัติ</span></div>
+        </div>
+        <div class="tf-row">
+          <label class="tf-lbl">ลดหย่อนส่วนตัว</label>
+          <div class="tf-inp-wrap"><input class="tf-inp" id="ti-personal" type="text" inputmode="numeric"
+            onfocus="txFocus(this)" onblur="txBlur(this)" oninput="calcTax()"><span class="tf-unit">บาท</span></div>
+        </div>
+        <div class="tf-row">
+          <label class="tf-lbl">ประกันสังคม <small>(max 9,000)</small></label>
+          <div class="tf-inp-wrap"><input class="tf-inp" id="ti-sso" type="text" inputmode="numeric"
+            onfocus="txFocus(this)" onblur="txBlur(this)" oninput="calcTax()"><span class="tf-unit">บาท</span></div>
+        </div>
+
+        <div class="tf-section" style="margin-top:16px">ลดหย่อนเพิ่มเติม — แก้ไขได้</div>
+        <div class="tf-row">
+          <label class="tf-lbl">🌿 Thai ESG <small>(max 30% of taxable)</small></label>
+          <div class="tf-inp-wrap"><input class="tf-inp tf-editable" id="ti-esg" type="text" inputmode="numeric"
+            onfocus="txFocus(this)" onblur="txBlur(this)" oninput="calcTax()"><span class="tf-unit">บาท</span></div>
+        </div>
+        <div class="tf-row">
+          <label class="tf-lbl">🏥 ประกันสุขภาพ <small>(max 25,000)</small></label>
+          <div class="tf-inp-wrap"><input class="tf-inp tf-editable" id="ti-health" type="text" inputmode="numeric"
+            onfocus="txFocus(this)" onblur="txBlur(this)" oninput="calcTax()"><span class="tf-unit">บาท</span></div>
+        </div>
+        <div class="tf-row">
+          <label class="tf-lbl">❤️ ประกันชีวิต <small>(max 100,000)</small></label>
+          <div class="tf-inp-wrap"><input class="tf-inp tf-editable" id="ti-life" type="text" inputmode="numeric"
+            onfocus="txFocus(this)" onblur="txBlur(this)" oninput="calcTax()"><span class="tf-unit">บาท</span></div>
+        </div>
+        <div class="tf-row">
+          <label class="tf-lbl">📊 SSF <small>(max 30% ของรายได้)</small></label>
+          <div class="tf-inp-wrap"><input class="tf-inp tf-editable" id="ti-ssf" type="text" inputmode="numeric"
+            onfocus="txFocus(this)" onblur="txBlur(this)" oninput="calcTax()"><span class="tf-unit">บาท</span></div>
+        </div>
+        <div class="tf-row">
+          <label class="tf-lbl">📊 RMF <small>(max 30% ของรายได้)</small></label>
+          <div class="tf-inp-wrap"><input class="tf-inp tf-editable" id="ti-rmf" type="text" inputmode="numeric"
+            onfocus="txFocus(this)" onblur="txBlur(this)" oninput="calcTax()"><span class="tf-unit">บาท</span></div>
+        </div>
+
+        <div class="tf-section" style="margin-top:16px">ภาษีที่ถูกหักแล้ว</div>
+        <div class="tf-row">
+          <label class="tf-lbl">WHT หัก ณ ที่จ่าย (ทั้งปี)</label>
+          <div class="tf-inp-wrap"><input class="tf-inp tf-editable" id="ti-wht" type="text" inputmode="numeric"
+            onfocus="txFocus(this)" onblur="txBlur(this)" oninput="calcTax()"><span class="tf-unit">บาท</span></div>
+        </div>
+
+        <div class="tf-result">
+          <div class="tf-result-row"><span>รวมลดหย่อน</span><span id="td-total-deduct" class="tf-result-val">—</span></div>
+          <div class="tf-result-row"><span>เงินได้สุทธิ</span><span id="td-net" class="tf-result-val">—</span></div>
+          <div class="tf-result-row" style="font-size:15px"><span>ภาษีที่ต้องจ่าย</span><span id="td-tax" class="tf-result-val r">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tax Breakdown + Bracket -->
+    <div class="card">
+      <div class="card-title">ผลลัพธ์การคำนวณ</div>
+      <div id="t-wf" class="wf"></div>
+      <hr class="soft" style="margin:20px 0">
+      <div class="card-title">อัตราภาษีขั้นบันได 2569</div>
+      <table style="margin-top:8px">
+        <thead><tr><th>เงินได้สุทธิ</th><th class="nr">อัตรา</th><th class="nr">ภาษี (ของช่วงนี้)</th></tr></thead>
+        <tbody id="t-bracket-tbody">
+          <tr><td>0 – 150,000</td><td class="nr m">ยกเว้น</td><td class="nr m">—</td></tr>
+          <tr><td>150,001 – 300,000</td><td class="nr">5%</td><td class="nr" id="tb-1">—</td></tr>
+          <tr><td>300,001 – 500,000</td><td class="nr">10%</td><td class="nr" id="tb-2">—</td></tr>
+          <tr><td>500,001 – 750,000</td><td class="nr">15%</td><td class="nr" id="tb-3">—</td></tr>
+          <tr><td>750,001 – 1,000,000</td><td class="nr">20%</td><td class="nr" id="tb-4">—</td></tr>
+          <tr id="tb-row-5"><td><strong>1,000,001 – 2,000,000</strong></td><td class="nr bold r">25%</td><td class="nr bold" id="tb-5">—</td></tr>
+          <tr><td>2,000,001+</td><td class="nr">30%</td><td class="nr" id="tb-6">—</td></tr>
+        </tbody>
+      </table>
+      <div style="margin-top:16px;padding:12px;background:#f0fdf4;border-radius:6px;border:1px solid #bbf7d0">
+        <div class="kpi-lbl" style="color:var(--green)">ประหยัดภาษีจาก ESG</div>
+        <div style="font-size:22px;font-weight:700;font-family:'Inter',sans-serif;
+          font-variant-numeric:tabular-nums;color:var(--green);margin:4px 0" id="t-esg-benefit">—</div>
+        <div style="font-size:11px;color:var(--muted)">เงินลงทุน ESG: <span id="t-esg-inv-sm">—</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+
+<script>
+const D = {{ data|safe }};
+const thb = n => (n == null || isNaN(n)) ? '—' : '฿' + Math.round(n).toLocaleString('th-TH');
+const el = id => document.getElementById(id);
+const months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const FUND_COLORS = ['#1d4ed8','#7c3aed','#059669','#d97706','#ea580c'];
+
+// Date
+el('hdate').textContent = new Date().toLocaleDateString('th-TH',{month:'long',year:'numeric'});
+
+// ── EYE TOGGLE — show/hide monetary values ───────────────────────
+const EYE_OPEN_SVG = `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
+const EYE_SHUT_SVG = `<path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`;
+let _valuesHidden = localStorage.getItem('wealthHideValues') === '1';
+
+function _applyEyeState() {
+  document.body.classList.toggle('values-hidden', _valuesHidden);
+  const icon = el('eye-icon');
+  if (icon) icon.innerHTML = _valuesHidden ? EYE_SHUT_SVG : EYE_OPEN_SVG;
+  const btn = el('eye-btn');
+  if (btn) btn.style.color = _valuesHidden ? 'var(--txt)' : '';
+}
+
+function toggleValues() {
+  _valuesHidden = !_valuesHidden;
+  localStorage.setItem('wealthHideValues', _valuesHidden ? '1' : '0');
+  _applyEyeState();
+}
+
+_applyEyeState(); // apply on load
+
+// Tabs
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  el('tab-' + b.dataset.tab).classList.add('active');
+}));
+
+// Chart defaults
+Chart.defaults.font.family = "'Inter','Noto Sans Thai',sans-serif";
+Chart.defaults.font.size = 12;
+Chart.defaults.color = '#666';
+Chart.defaults.plugins.legend.labels.boxWidth = 10;
+Chart.defaults.plugins.legend.labels.padding = 14;
+Chart.defaults.plugins.legend.labels.font = {size: 12, family: "'Inter','Noto Sans Thai',sans-serif"};
+// ── Tooltip global defaults ─────────────────────────────────────
+Chart.defaults.plugins.tooltip.enabled = true;
+Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(15,15,15,0.92)';
+Chart.defaults.plugins.tooltip.titleColor = '#ffffff';
+Chart.defaults.plugins.tooltip.bodyColor = '#d1d5db';
+Chart.defaults.plugins.tooltip.borderColor = 'rgba(255,255,255,0.08)';
+Chart.defaults.plugins.tooltip.borderWidth = 1;
+Chart.defaults.plugins.tooltip.cornerRadius = 8;
+Chart.defaults.plugins.tooltip.padding = 12;
+Chart.defaults.plugins.tooltip.boxPadding = 4;
+Chart.defaults.plugins.tooltip.usePointStyle = true;
+Chart.defaults.plugins.tooltip.titleFont = {size: 12, weight: '600', family: "'Inter',sans-serif"};
+Chart.defaults.plugins.tooltip.bodyFont  = {size: 13, weight: '700', family: "'Inter','Noto Sans Thai',sans-serif"};
+Chart.defaults.plugins.tooltip.callbacks = {
+  label: ctx => ` ${ctx.dataset.label || ''}: ${thb(ctx.parsed.y ?? ctx.parsed)}`
+};
+// ── Enable click + touch globally ──────────────────────────────
+Chart.defaults.events = ['mousemove','mouseout','click','touchstart','touchmove'];
+const gridColor = '#ede9e0';
+const tickCb = v => thb(v);
+
+// ── OVERVIEW ──────────────────────────────────────────────────────
+const pf = D.portfolio, bg = D.budget, bk = D.buckets, tx = D.tax;
+// ov-val จะถูก update จาก fndLive/fndLiveCash หลัง fundStore พร้อม
+// ค่าเริ่มต้น = value จาก Excel + DCA cash
+el('ov-val').textContent  = thb(pf.total_value + bk.dca.current);
+el('ov-pnl').textContent  = `+${thb(pf.total_pnl)}  (+${pf.total_pnl_pct.toFixed(2)}%)`;
+el('ov-inc').textContent     = thb(bg.detail?.income?.[0]?.values?.reduce((a,b)=>a+b,0)/12 || bg.annual_income/12 || 0);
+el('ov-wht-mo').textContent  = tx.wht_paid ? `หักภาษี ${thb(tx.wht_paid/12)}/เดือน` : '';
+// ลงทุน = US Stock / กองทุนผสม (savings row 0) รวมรายปี
+let inv_annual = bg.detail.savings[0]?.annual || 321000; // fallback ถ้าข้อมูลยังไม่มี
+let usMvThb = 0; // US stock market value in THB — set by loadUSPortfolio()
+el('ov-sav').textContent   = thb(inv_annual);
+el('ov-srate').textContent = `${(inv_annual/bg.annual_income*100).toFixed(1)}% of gross income`;
+
+// Travel Annual (ยังใช้ใน income allocation chart)
+const travelAnnual = (bg.detail.savings[3]?.annual||0)
+                   + (bg.detail.savings[4]?.annual||0)
+                   + (bg.detail.savings[5]?.annual||0)
+                   + (bg.detail.savings[6]?.annual||0);
+// Cash on hand KPI — init จาก bk.dca.current, จะ auto-update จาก fund card
+const _initCash = bk.dca.current || 0;
+el('ov-cash').textContent      = thb(_initCash);
+el('ov-cash-note').textContent = `สัดส่วนเงินสด / รอลงทุน`;
+el('ov-ret').textContent  = `ผลตอบแทน +${pf.total_pnl_pct.toFixed(2)}%  ·  +${thb(pf.total_pnl)} unrealized`;
+el('ov-refund').textContent = thb(tx.refund);
+el('ov-effrate').textContent = `Effective rate ${tx.effective_rate.toFixed(1)}%`;
+
+// Projected portfolio = current value + remaining annual investment plan
+const currentVal = pf.total_value + bk.dca.current;
+const projectedVal = currentVal + inv_annual;
+el('ov-proj').textContent = thb(projectedVal);
+el('ov-proj-note').textContent = `+${thb(inv_annual)} แผนลงทุนทั้งปี · +${((inv_annual/currentVal)*100).toFixed(1)}%`;
+
+// Cash flow chart
+new Chart(el('ov-cashflow'), {type:'bar', data:{
+  labels: bg.months,
+  datasets:[
+    {label:'รายรับ', data:bg.income, backgroundColor:'rgba(30,107,58,.15)', borderColor:'#1a6b3a', borderWidth:1.5,
+      hoverBackgroundColor:'rgba(30,107,58,.3)'},
+    {label:'ออม+ลงทุน', data:bg.savings, backgroundColor:'rgba(30,58,138,.15)', borderColor:'#1e3a8a', borderWidth:1.5,
+      hoverBackgroundColor:'rgba(30,58,138,.3)'},
+    {label:'Net', data:bg.net, type:'line', borderColor:'#111', borderWidth:2,
+      pointBackgroundColor: bg.net.map(v=>v>=0?'#1a6b3a':'#c0392b'),
+      pointRadius:5, pointHoverRadius:8, tension:.35, yAxisID:'y'}
+  ]
+}, options:{responsive:true,maintainAspectRatio:false,
+  interaction:{mode:'index',intersect:false},
+  scales:{y:{grid:{color:gridColor},ticks:{callback:tickCb}}},
+  plugins:{legend:{position:'top',align:'start'},
+    tooltip:{callbacks:{
+      afterBody: items => {
+        const m = items[0]?.dataIndex;
+        if (m == null) return [];
+        const net = bg.net[m];
+        return [``, `Net: ${net>=0?'+':''}${thb(net)} ${net>=0?'✓':'⚠'}`];
+      }
+    }}
+  }}});
+
+// ── Portfolio Composition Pie (funds + cash) ────────────────
+const _fundVals  = pf.holdings.map(h=>h.value||0);
+const _cashVal   = bk.dca.current || 0;
+const _pieVals   = [..._fundVals, _cashVal];
+const _pieLabels = [
+  ...pf.holdings.map(h=>h.name.split('(')[0].split('/')[0].trim()),
+  'Cash on hand'
+];
+const _pieColors = [...FUND_COLORS, '#64748b'];
+const _pieTotal  = _pieVals.reduce((s,v)=>s+v,0);
+const _piePcts   = _pieVals.map(v=>_pieTotal>0?v/_pieTotal*100:0);
+
+new Chart(el('ov-pie'), {type:'doughnut', data:{
+  labels:_pieLabels,
+  datasets:[{data:_piePcts, backgroundColor:_pieColors, borderColor:'#f2f0eb', borderWidth:3,
+    hoverOffset:10, hoverBorderWidth:4}]
+}, options:{responsive:true,maintainAspectRatio:false,cutout:'65%',
+  animation:{animateRotate:true,animateScale:false,duration:600},
+  plugins:{legend:{display:false},
+    tooltip:{callbacks:{
+      title: ctx => ctx[0].label,
+      label: ctx => [`  ${ctx.parsed.toFixed(1)}%  ·  ${thb(_pieVals[ctx.dataIndex])}`,
+                     `  สัดส่วน: ${(_pieVals[ctx.dataIndex]/_pieTotal*100).toFixed(1)}% ของพอร์ต`]
+    }}}}});
+
+// Build custom legend for pie
+const pieLegend = el('ov-pie-legend');
+if (pieLegend) {
+  pieLegend.innerHTML = '';
+  _pieLabels.forEach((lbl, i) => {
+    const pct = _piePcts[i];
+    if (pct < 0.1) return;
+    pieLegend.innerHTML += `
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="width:10px;height:10px;border-radius:2px;background:${_pieColors[i]};flex-shrink:0;display:inline-block"></span>
+        <span style="font-size:12px;flex:1;color:#555">${lbl}</span>
+        <span style="font-size:12px;font-weight:600;font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums;color:var(--txt)">${pct.toFixed(1)}%</span>
+      </div>`;
+  });
+}
+
+// ── Income Allocation Doughnut ───────────────────────────────
+// bg.annual_savings = ลงทุน + travel + emergency + อื่นๆ (total savings row)
+const _fixedAnn    = bg.detail.totals.fixed.annual    || 0;
+const _variableAnn = bg.detail.totals.variable.annual || 0;
+const _savingsAnn  = bg.annual_savings || 0;
+const _otherSav    = Math.max(0, _savingsAnn - inv_annual - travelAnnual); // emergency fund etc.
+const _remaining   = Math.max(0, bg.annual_income - _savingsAnn - _fixedAnn - _variableAnn);
+const _allocVals   = [inv_annual, travelAnnual, _otherSav, _fixedAnn, _variableAnn, _remaining].filter(v=>v>0);
+const _allocLblsAll= ['ลงทุน','Travel Fund','ออม/EF','ค่าคงที่','ค่าผันแปร','คงเหลือ'];
+const _allocColsAll= ['#1d4ed8','#0891b2','#0f766e','#92600a','#c0392b','#1a6b3a'];
+const _allocRawVals= [inv_annual, travelAnnual, _otherSav, _fixedAnn, _variableAnn, _remaining];
+const _allocLabels = _allocLblsAll.filter((_,i)=>_allocRawVals[i]>0);
+const _allocColors = _allocColsAll.filter((_,i)=>_allocRawVals[i]>0);
+const _allocTotal  = _allocVals.reduce((s,v)=>s+v,0);
+
+new Chart(el('ov-alloc'), {type:'doughnut', data:{
+  labels:_allocLabels,
+  datasets:[{data:_allocVals, backgroundColor:_allocColors, borderColor:'#f2f0eb', borderWidth:3,
+    hoverOffset:10, hoverBorderWidth:4}]
+}, options:{responsive:true,maintainAspectRatio:false,cutout:'60%',
+  animation:{animateRotate:true,duration:700},
+  plugins:{
+    legend:{position:'bottom',labels:{padding:10,font:{size:11}}},
+    tooltip:{callbacks:{
+      title: ctx => ctx[0].label,
+      label: ctx => {
+        const pct = _allocTotal>0?(ctx.parsed/_allocTotal*100).toFixed(1):0;
+        return [` ${thb(ctx.parsed)}  (${pct}% ของรายได้ทั้งปี)`,
+                ` ÷ 12 = ${thb(ctx.parsed/12)} / เดือน`];
+      }
+    }}
+  }}});
+
+// ── SWITCH TAB HELPER ─────────────────────────────────────────────
+function switchTab(tabId) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  const btn = document.querySelector(`.tab[data-tab="${tabId}"]`);
+  if (btn) btn.classList.add('active');
+  const panel = el('tab-' + tabId);
+  if (panel) { panel.classList.add('active'); window.scrollTo(0,0); }
+}
+
+// ── PORTFOLIO ─────────────────────────────────────────────────────
+const CASH_IDX = 4; // index 4 = Cash on hand card (must be declared before use below)
+el('p-cost').textContent  = thb(pf.total_cost);
+el('p-val').textContent   = thb(pf.total_value);
+el('p-pnl').textContent   = `+${thb(pf.total_pnl)}`;
+el('p-ret').textContent   = `+${pf.total_pnl_pct.toFixed(2)}%`;
+// p-total = Thai funds (ไม่รวม cash row) + Cash on hand (US แสดงใน note เท่านั้น)
+const _initFundVal = pf.holdings.slice(0, CASH_IDX).reduce((s, h) => s + (h.value || 0), 0);
+const _initCashPf  = bk.dca.current || 0;
+el('p-total').textContent = thb(_initFundVal + _initCashPf);
+updatePTotalNote(_initFundVal, _initCashPf);
+
+// ── FUND CARDS (EDITABLE) ─────────────────────────────────────────
+const PF_LS_KEY = 'wealth_portfolio_v1';
+
+function updatePTotalNote(fundVal, cash) {
+  const el_ = el('p-total-note');
+  if (!el_) return;
+  const usPart  = usMvThb > 0 ? `US Stock ${thb(usMvThb)} · ` : '';
+  el_.textContent = `${usPart}Thai ESG ${thb(fundVal)} · เงินสด ${thb(cash)}`;
+}
+const fmtK  = n => n ? Math.round(n).toLocaleString('th-TH') : '';
+const parseK = s => +(String(s).replace(/[^0-9.-]/g,'')) || 0;
+
+// Mutable store — initialised from Excel, overwritten by localStorage
+const fundStore = pf.holdings.map((h, i) => ({
+  cost: h.cost, value: h.value, dca: h.dca,
+  // cash card uses .cash field instead of value/cost
+  cash: i === CASH_IDX ? bk.dca.current : 0,
+}));
+const fundGrid  = el('fund-cards');
+
+function buildFundCards() {
+  // Only investment funds contribute to allocation (exclude cash card)
+  const totalVal = fundStore.slice(0, CASH_IDX).reduce((s, fd) => s + (fd.value||0), 0);
+  fundGrid.innerHTML = '';
+
+  pf.holdings.forEach((h, i) => {
+    const fd = fundStore[i];
+
+    // ── CASH ON HAND card (last slot) ────────────────────────────
+    if (i === CASH_IDX) {
+      const cash    = fd.cash || 0;
+      const dcaCash = bk.dca.current || 0;
+      const tvlCash = bk.travel.current || 0;
+      const totalInvest = totalVal;
+      const cashPct = (totalInvest + cash) > 0 ? cash/(totalInvest+cash)*100 : 0;
+      fundGrid.innerHTML += `
+        <div class="fund-card" style="border-top-color:#64748b;background:#fafaf9">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
+            <div>
+              <div class="fund-card-name">💵 Cash on hand</div>
+              <div class="fund-card-type">เงินสด / รอลงทุน</div>
+            </div>
+            <span style="font-size:10px;font-weight:700;padding:3px 7px;border-radius:3px;
+              background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1">สภาพคล่อง</span>
+          </div>
+
+          <div class="fund-card-row">
+            <span class="fund-card-lbl">ยอดเงินสดรวม</span>
+            <input class="fund-inp" id="fi-cash" type="text"
+              value="${cash ? fmtK(cash) : ''}" placeholder="—"
+              style="color:#0f172a"
+              onfocus="fndFocus(this)"
+              onblur="fndBlurCash(this)"
+              oninput="fndLiveCash()">
+          </div>
+
+          <div class="fund-alloc-wrap" style="margin-top:12px">
+            <div class="fund-alloc-row">
+              <span>สัดส่วนเงินสด</span>
+              <span id="fc-cash-pct"><strong>${cashPct.toFixed(1)}%</strong> ของพอร์ตรวม</span>
+            </div>
+            <div class="fund-alloc-track">
+              <div class="fund-alloc-fill" id="fc-cash-bar"
+                style="width:${Math.min(cashPct,100)}%;background:#64748b"></div>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;padding:10px 12px;background:#f0fdf4;border-radius:5px;
+            border:1px solid #bbf7d0;font-size:11px;color:#166534">
+            💡 ลงทุนทั้งหมด <strong id="fc-invest-total">${thb(totalInvest)}</strong>
+            · เงินสด <strong>${cashPct.toFixed(1)}%</strong>
+          </div>
+        </div>`;
+      return;
+    }
+
+    // ── Regular fund card ─────────────────────────────────────────
+    const pnl     = (fd.value||0) - (fd.cost||0);
+    const pnlPct  = fd.cost > 0 ? pnl/fd.cost*100 : 0;
+    const actual  = totalVal > 0 ? (fd.value||0)/totalVal*100 : 0;
+    const pnlCls  = pnl >= 0 ? 'g' : 'r';
+    const pnlSign = pnl >= 0 ? '+' : '';
+    const hasData = fd.cost > 0 || fd.value > 0;
+    const statusBg = ['#f0fdf4','#faf5ff','#f0fdf4','#fffbeb'][i] || '#f8faff';
+
+    fundGrid.innerHTML += `
+      <div class="fund-card" style="border-top-color:${FUND_COLORS[i]}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+          <div>
+            <div class="fund-card-name">${h.name.split('(')[0].split('/')[0].trim()}</div>
+            <div class="fund-card-type">${h.type}${h.note?' · '+h.note:''}</div>
+          </div>
+          <span style="font-size:10px;font-weight:700;padding:3px 7px;border-radius:3px;
+            background:${statusBg};color:${FUND_COLORS[i]};border:1px solid ${FUND_COLORS[i]}33">
+            เป้า ${h.target_pct}%
+          </span>
+        </div>
+        <div class="fund-card-row">
+          <span class="fund-card-lbl">ราคาทุนรวม</span>
+          <input class="fund-inp" id="fi-cost-${i}" type="text"
+            value="${fd.cost ? fmtK(fd.cost) : ''}" placeholder="—"
+            onfocus="fndFocus(this)" onblur="fndBlur(this,${i},'cost')" oninput="fndLive()">
+        </div>
+        <div class="fund-card-row">
+          <span class="fund-card-lbl">มูลค่าปัจจุบัน</span>
+          <input class="fund-inp" id="fi-val-${i}" type="text"
+            value="${fd.value ? fmtK(fd.value) : ''}" placeholder="—"
+            onfocus="fndFocus(this)" onblur="fndBlur(this,${i},'value')" oninput="fndLive()">
+        </div>
+        <div class="fund-card-row">
+          <span class="fund-card-lbl">กำไร / ขาดทุน</span>
+          <span class="fund-card-val ${pnlCls}" id="fc-pnl-${i}">
+            ${hasData ? pnlSign+thb(pnl)+'  ('+pnlSign+pnlPct.toFixed(1)+'%)' : '—'}
+          </span>
+        </div>
+        <div class="fund-alloc-wrap">
+          <div class="fund-alloc-row">
+            <span id="fc-act-${i}">สัดส่วนจริง: <strong>${actual.toFixed(1)}%</strong></span>
+            <span>เป้า: <strong>${h.target_pct}%</strong></span>
+          </div>
+          <div class="fund-alloc-track">
+            <div class="fund-alloc-fill" id="fc-bar-${i}" style="width:${Math.min(actual,100)}%;background:${FUND_COLORS[i]}"></div>
+          </div>
+          <div class="fund-alloc-row">
+            <span id="fc-sts-${i}" style="font-size:10px;color:${actual<h.target_pct?'#c0392b':'#1a6b3a'}">
+              ${actual<h.target_pct?'▼ ต่ำกว่าเป้า '+((h.target_pct-actual).toFixed(1))+'%':actual>0?'▲ ตามแผน':'ยังไม่ได้เริ่ม'}
+            </span>
+          </div>
+        </div>
+        <div class="fund-card-row" style="border:none;padding-bottom:0;margin-top:4px">
+          <span class="fund-card-lbl" style="color:var(--blue);font-weight:500">DCA เดือนละ ฿</span>
+          <input class="fund-inp dca-inp" id="fi-dca-${i}" type="text"
+            value="${fd.dca ? fmtK(fd.dca) : ''}" placeholder="—"
+            onfocus="fndFocus(this)" onblur="fndBlur(this,${i},'dca')" oninput="">
+        </div>
+      </div>`;
+  });
+}
+
+function fndFocus(inp) {
+  const raw = parseK(inp.value);
+  inp.value = raw || '';
+  inp.select();
+}
+function fndBlur(inp, i, field) {
+  const raw = parseK(inp.value);
+  inp.value = raw ? fmtK(raw) : '';
+  fundStore[i][field] = raw;
+  fndRefresh();
+  pfSetDirty(true);
+}
+function fndBlurCash(inp) {
+  const raw = parseK(inp.value);
+  inp.value = raw ? fmtK(raw) : '';
+  fundStore[CASH_IDX].cash = raw;
+  fndLiveCash();
+  pfSetDirty(true);
+}
+function fndLiveCash() {
+  const cash       = parseK(document.getElementById('fi-cash')?.value || 0);
+  const investVals = pf.holdings.slice(0, CASH_IDX).map((_,i) => parseK(document.getElementById(`fi-val-${i}`)?.value||0));
+  const totalInvest= investVals.reduce((s,v)=>s+v,0);
+  const cashPct    = (totalInvest+cash)>0 ? cash/(totalInvest+cash)*100 : 0;
+  const barEl  = document.getElementById('fc-cash-bar');
+  const pctEl  = document.getElementById('fc-cash-pct');
+  const totEl  = document.getElementById('fc-invest-total');
+  if (barEl) barEl.style.width = Math.min(cashPct,100).toFixed(1)+'%';
+  if (pctEl) pctEl.innerHTML = `<strong>${cashPct.toFixed(1)}%</strong> ของพอร์ตรวม`;
+  if (totEl) totEl.textContent = thb(totalInvest);
+  // sync p-total (Thai funds + cash)
+  const ptEl = el('p-total');
+  if (ptEl) { ptEl.textContent = thb((totalInvest || 0) + (cash || 0)); }
+  updatePTotalNote(totalInvest, cash);
+  // sync overview
+  fndSyncOverview(totalInvest, cash);
+  // sync DCA bucket current ← cash on hand
+  bkSyncCashFromPortfolio(cash);
+}
+
+function fndSyncOverview(totalInvest, cashOverride) {
+  const cash = cashOverride !== undefined ? cashOverride
+    : parseK(document.getElementById('fi-cash')?.value || fundStore[CASH_IDX]?.cash || 0);
+  const grand = totalInvest + cash;
+  // costs for P&L
+  const costs = pf.holdings.slice(0, CASH_IDX).map((_,i) => parseK(document.getElementById(`fi-cost-${i}`)?.value||0));
+  const totCost = costs.reduce((s,c)=>s+c,0);
+  const totPnl  = totalInvest - totCost;
+  const totPct  = totCost > 0 ? totPnl/totCost*100 : 0;
+  el('ov-val').textContent  = thb(grand);
+  el('ov-pnl').textContent  = `${totPnl>=0?'+':''}${thb(totPnl)}  (${totPnl>=0?'+':''}${totPct.toFixed(2)}%)`;
+  // sync Cash on hand KPI
+  const cashKpi = el('ov-cash');
+  if (cashKpi) cashKpi.textContent = thb(cash);
+  const retEl = el('ov-ret');
+  if (retEl) retEl.textContent = `ผลตอบแทน ${totPct>=0?'+':''}${totPct.toFixed(2)}%  ·  ${totPnl>=0?'+':''}${thb(totPnl)} unrealized`;
+  // Update projected card
+  const projEl = el('ov-proj');
+  if (projEl) {
+    const projected = grand + inv_annual;
+    projEl.textContent = thb(projected);
+    const projNote = el('ov-proj-note');
+    if (projNote) projNote.textContent = `+${thb(inv_annual)} แผนลงทุนทั้งปี · +${grand>0?((inv_annual/grand)*100).toFixed(1):0}%`;
+    const projSub = el('ov-proj-sub');
+    if (projSub) projSub.textContent = `ปัจจุบัน + แผนลงทุน ${thb(inv_annual)} ทั้งปี`;
+  }
+}
+function fndLive() {
+  // Quick visual refresh while typing (reads inputs directly, excludes cash card)
+  const costs  = pf.holdings.slice(0,CASH_IDX).map((_,i) => parseK(document.getElementById(`fi-cost-${i}`)?.value||0));
+  const values = pf.holdings.slice(0,CASH_IDX).map((_,i) => parseK(document.getElementById(`fi-val-${i}`)?.value||0));
+  const totVal  = values.reduce((s,v)=>s+v,0);
+  const totCost = costs.reduce((s,c)=>s+c,0);
+  const totPnl  = totVal - totCost;
+  const totPct  = totCost>0 ? totPnl/totCost*100 : 0;
+  const cashNow = parseK(document.getElementById('fi-cash')?.value||'') || fundStore[CASH_IDX]?.cash || 0;
+  el('p-cost').textContent  = thb(totCost);
+  el('p-val').textContent   = thb(totVal);
+  el('p-pnl').textContent   = (totPnl>=0?'+':'')+thb(totPnl);
+  el('p-ret').textContent   = (totPct>=0?'+':'')+totPct.toFixed(2)+'%';
+  el('p-total').textContent = thb((totVal || 0) + (cashNow || 0));
+  updatePTotalNote(totVal, cashNow);
+  pf.holdings.slice(0,CASH_IDX).forEach((_,i) => {
+    const pnl    = values[i]-costs[i];
+    const pnlPct = costs[i]>0 ? pnl/costs[i]*100 : 0;
+    const actual = totVal>0 ? values[i]/totVal*100 : 0;
+    const pnlEl  = el(`fc-pnl-${i}`);
+    if (pnlEl) {
+      const s = pnl>=0?'+':'';
+      pnlEl.textContent = (costs[i]||values[i]) ? s+thb(pnl)+'  ('+s+pnlPct.toFixed(1)+'%)' : '—';
+      pnlEl.className = 'fund-card-val '+(pnl>=0?'g':'r');
+    }
+    const barEl = el(`fc-bar-${i}`);
+    if (barEl) barEl.style.width = Math.min(actual,100).toFixed(1)+'%';
+    const actEl = el(`fc-act-${i}`);
+    if (actEl) actEl.innerHTML = `สัดส่วนจริง: <strong>${actual.toFixed(1)}%</strong>`;
+    const tgt = pf.holdings[i].target_pct;
+    const stsEl = el(`fc-sts-${i}`);
+    if (stsEl) {
+      stsEl.textContent = actual<tgt ? '▼ ต่ำกว่าเป้า '+(tgt-actual).toFixed(1)+'%' : actual>0 ? '▲ ตามแผน' : 'ยังไม่ได้เริ่ม';
+      stsEl.style.color = actual<tgt ? '#c0392b' : '#1a6b3a';
+    }
+  });
+  // sync overview: invest total + cash
+  fndSyncOverview(totVal);
+}
+function fndRefresh() {
+  // Sync store → inputs → redraw
+  pf.holdings.forEach((_,i) => {
+    const ci = el(`fi-cost-${i}`); if (ci) fundStore[i].cost  = parseK(ci.value);
+    const vi = el(`fi-val-${i}`);  if (vi) fundStore[i].value = parseK(vi.value);
+    const di = el(`fi-dca-${i}`);  if (di) fundStore[i].dca   = parseK(di.value);
+  });
+  fndLive();
+}
+
+// Dirty / save
+function pfSetDirty(d) {
+  const dot = el('pf-dirty-dot'), btn = el('pf-save-btn');
+  if (!dot||!btn) return;
+  dot.style.display = d?'inline-block':'none';
+  btn.style.borderColor = d?'var(--blue)':'';
+  btn.style.color       = d?'var(--blue)':'';
+  btn.style.background  = d?'#eff6ff':'';
+}
+function saveFunds() {
+  localStorage.setItem(PF_LS_KEY, JSON.stringify({store: fundStore, _ts: new Date().toISOString()}));
+  pfSetDirty(false);
+  const btn = el('pf-save-btn');
+  btn.textContent = '✓ Saved!';
+  btn.style.color = 'var(--green)'; btn.style.borderColor = 'var(--green)'; btn.style.background = '#f0fdf4';
+  setTimeout(()=>{ btn.textContent='💾 Save'; btn.style.color=btn.style.borderColor=btn.style.background=''; },2000);
+}
+function resetFunds() {
+  pf.holdings.forEach((h,i) => {
+    fundStore[i] = {cost:h.cost, value:h.value, dca:h.dca,
+      cash: i===CASH_IDX ? bk.dca.current : 0};
+  });
+  buildFundCards();
+  fndLive();
+  pfSetDirty(false);
+}
+function loadSavedFunds() {
+  try {
+    const raw = localStorage.getItem(PF_LS_KEY);
+    if (!raw) return;
+    const snap = JSON.parse(raw);
+    if (snap.store) snap.store.forEach((fd, i) => { if (fundStore[i]) Object.assign(fundStore[i], fd); });
+    buildFundCards();
+    fndLive();
+    if (snap._ts) { const btn=el('pf-save-btn'); if(btn) btn.title='บันทึก: '+new Date(snap._ts).toLocaleString('th-TH'); }
+    // sync DCA bucket with restored cash
+    bkSyncCashFromPortfolio(fundStore[CASH_IDX]?.cash || 0);
+  } catch(e) {}
+}
+
+buildFundCards();
+setTimeout(loadSavedFunds, 0);
+
+// Allocation bar — uses live fundStore values
+const totalValInit = fundStore.reduce((s,fd)=>s+(fd.value||0),0);
+const actualPctsInit = fundStore.map(fd=>totalValInit>0?(fd.value||0)/totalValInit*100:0);
+new Chart(el('p-alloc'), {type:'bar', data:{
+  labels: pf.holdings.map(h=>h.name.split('(')[0].split('/')[0].trim()),
+  datasets:[
+    {label:'จริง (%)', data:actualPctsInit, backgroundColor:FUND_COLORS, borderRadius:3,
+      hoverBackgroundColor:FUND_COLORS.map(c=>c+'cc')},
+    {label:'เป้า (%)', data:pf.holdings.map(h=>h.target_pct), backgroundColor:'#e4e0d6', borderRadius:3,
+      hoverBackgroundColor:'#c8c4ba'}
+  ]
+}, options:{responsive:true,maintainAspectRatio:false,
+  interaction:{mode:'index',intersect:false},
+  scales:{y:{max:100,grid:{color:gridColor},ticks:{callback:v=>v+'%'}},x:{grid:{display:false}}},
+  plugins:{legend:{position:'top',align:'start'},
+    tooltip:{callbacks:{
+      label: ctx => {
+        const v = ctx.parsed.y;
+        if (ctx.dataset.label==='จริง (%)') {
+          const tgt = pf.holdings[ctx.dataIndex]?.target_pct||0;
+          const diff = v - tgt;
+          const val = fundStore[ctx.dataIndex]?.value ?? 0;
+          return [` จริง: ${v.toFixed(1)}%  (${diff>=0?'+':''}${diff.toFixed(1)}% vs เป้า)`,
+                  ` มูลค่า: ${thb(val)}`];
+        }
+        return ` เป้า: ${v.toFixed(1)}%`;
+      }
+    }}
+  }}})
+
+// DCA chart
+new Chart(el('p-dca'), {type:'bar', data:{
+  labels: pf.dca_monthly.map(d=>d.month),
+  datasets:[
+    {label:'US Stock',    data:pf.dca_monthly.map(d=>d.us),    backgroundColor:'#1d4ed8', stack:'s'},
+    {label:'Mixed Fund',  data:pf.dca_monthly.map(d=>d.mixed), backgroundColor:'#7c3aed', stack:'s'},
+    {label:'Thai ESG',    data:pf.dca_monthly.map(d=>d.esg),   backgroundColor:'#059669', stack:'s'},
+    {label:'Emerg. Fund', data:pf.dca_monthly.map(d=>d.ef),    backgroundColor:'#d97706', stack:'s'},
+  ]
+}, options:{responsive:true,maintainAspectRatio:false,
+  interaction:{mode:'index',intersect:false},
+  scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,grid:{color:gridColor},ticks:{callback:tickCb}}},
+  plugins:{legend:{position:'top',align:'start'},
+    tooltip:{callbacks:{
+      label: ctx => {
+        const v = ctx.parsed.y || 0;
+        return v > 0 ? ` ${ctx.dataset.label}: ${thb(v)}` : null;
+      },
+      afterBody: items => {
+        const total = items.reduce((s,i)=>s+(i.parsed.y||0),0);
+        return total>0 ? [``, `รวม DCA: ${thb(total)}`] : [];
+      }
+    }}
+  }}});
+
+// ── BUDGET ────────────────────────────────────────────────────────
+new Chart(el('bg-main'), {type:'bar', data:{
+  labels: bg.months,
+  datasets:[
+    {label:'ออม+ลงทุน', data:bg.savings, backgroundColor:'rgba(30,58,138,.75)', stack:'s',
+      hoverBackgroundColor:'rgba(30,58,138,.95)'},
+    {label:'คงที่', data:bg.fixed, backgroundColor:'rgba(180,83,9,.75)', stack:'s',
+      hoverBackgroundColor:'rgba(180,83,9,.95)'},
+    {label:'ผันแปร', data:bg.variable, backgroundColor:'rgba(192,57,43,.65)', stack:'s',
+      hoverBackgroundColor:'rgba(192,57,43,.9)'},
+    {label:'รายรับ', data:bg.income, type:'line', borderColor:'#1a6b3a',
+      borderWidth:2.5, pointRadius:4, pointHoverRadius:7, tension:.3, yAxisID:'y'}
+  ]
+}, options:{responsive:true,maintainAspectRatio:false,
+  interaction:{mode:'index',intersect:false},
+  scales:{x:{stacked:true,grid:{display:false}},y:{stacked:false,grid:{color:gridColor},ticks:{callback:tickCb}}},
+  plugins:{legend:{position:'top',align:'start'},
+    tooltip:{callbacks:{
+      afterBody: items => {
+        const m = items[0]?.dataIndex;
+        if (m==null) return [];
+        const inc=bg.income[m], sav=bg.savings[m], fix=bg.fixed[m], vari=bg.variable[m];
+        const total = sav+fix+vari;
+        return [``, `รวมจ่าย: ${thb(total)}`, `อัตราออม: ${inc>0?(sav/inc*100).toFixed(1):0}%`];
+      }
+    }}
+  }
+}});
+
+new Chart(el('bg-net'), {type:'bar', data:{
+  labels: bg.months,
+  datasets:[{label:'Net Cash Flow', data:bg.net,
+    backgroundColor:bg.net.map(v=>v>=0?'rgba(26,107,58,.7)':'rgba(192,57,43,.7)'),
+    hoverBackgroundColor:bg.net.map(v=>v>=0?'rgba(26,107,58,.95)':'rgba(192,57,43,.95)'),
+    borderColor:bg.net.map(v=>v>=0?'#1a6b3a':'#c0392b'), borderWidth:1, borderRadius:3}]
+}, options:{responsive:true,maintainAspectRatio:false,
+  interaction:{mode:'index',intersect:false},
+  scales:{y:{grid:{color:gridColor},ticks:{callback:tickCb}}},
+  plugins:{legend:{display:false},
+    tooltip:{callbacks:{
+      title: ctx => ctx[0].label,
+      label: ctx => {
+        const v=ctx.parsed.y;
+        return ` Net: ${v>=0?'+':''}${thb(v)}  ${v>=0?'✓ บวก':'⚠ ติดลบ'}`;
+      }
+    }}
+  }}});
+
+// ── BUDGET DETAIL TABLE (EDITABLE) ───────────────────────────────
+const BG_ITEMS = {
+  income:   bg.detail.income.length,
+  savings:  bg.detail.savings.length,
+  fixed:    bg.detail.fixed.length,
+  variable: bg.detail.variable.length,
+};
+
+// Budget number helpers
+const bgFmt  = n => (n || n === 0) && n !== '' ? Math.round(n).toLocaleString('th-TH') : '';
+const bgFmtN = n => n ? (n>0?'+':'')+Math.round(n).toLocaleString('th-TH') : '';
+const bgParse= s => +(String(s).replace(/[^0-9.-]/g,'')) || 0;
+
+function bgOnFocus(inp) {
+  // Strip commas when user starts typing
+  const raw = bgParse(inp.value);
+  inp.value = raw || '';
+  inp.select();
+}
+function bgOnBlur(inp, sec, ri) {
+  // Re-format with commas on blur
+  const raw = bgParse(inp.value);
+  inp.value = raw ? bgFmt(raw) : '';
+  bgRecalc(sec, ri);
+}
+
+function buildBudgetDetail() {
+  const dt = bg.detail;
+  const months = bg.months;
+
+  let html = `<thead><tr>
+    <th class="th-hdr" colspan="2">หมวด / รายการ</th>
+    ${months.map(m=>`<th class="th-hdr">${m}</th>`).join('')}
+    <th class="th-hdr" style="background:#0f172a">รวมปี</th>
+    <th class="th-hdr" style="background:#0f172a">เป้า/เดือน</th>
+  </tr></thead><tbody>`;
+
+  const sections = [
+    {key:'income',   label:'รายรับ',         cls:'sec-income',   items:dt.income,   tot:dt.totals.income},
+    {key:'savings',  label:'เงินออม+ลงทุน',  cls:'sec-savings',  items:dt.savings,  tot:dt.totals.savings},
+    {key:'fixed',    label:'ค่าใช้จ่ายคงที่', cls:'sec-fixed',   items:dt.fixed,    tot:dt.totals.fixed},
+    {key:'variable', label:'ค่าใช้จ่ายผันแปร',cls:'sec-variable',items:dt.variable, tot:dt.totals.variable},
+  ];
+
+  sections.forEach(sec => {
+    // Section header (not editable)
+    html += `<tr class="sec-row ${sec.cls}">
+      <td colspan="2">${sec.label}</td>
+      ${months.map(()=>`<td></td>`).join('')}<td></td><td></td>
+    </tr>`;
+
+    // Item rows — each monthly cell is a text <input> with comma formatting
+    sec.items.forEach((item, ri) => {
+      html += `<tr class="${sec.cls}">
+        <td>${item.cat}</td>
+        <td>${item.label}</td>
+        ${item.values.map((v, m) => `<td class="cell-edit">
+          <input class="bg-inp" id="bi-${sec.key}-${ri}-${m}" type="text"
+            value="${v ? bgFmt(v) : ''}" placeholder=""
+            onfocus="bgOnFocus(this)"
+            onblur="bgOnBlur(this,'${sec.key}',${ri})"
+            oninput="bgRecalc('${sec.key}',${ri})">
+        </td>`).join('')}
+        <td><strong id="ba-${sec.key}-${ri}">${bgFmt(item.annual)}</strong></td>
+        <td style="color:var(--muted)">${item.target ? bgFmt(item.target) : ''}</td>
+      </tr>`;
+    });
+
+    // Section total (computed — not editable)
+    html += `<tr class="tot-row ${sec.cls}">
+      <td colspan="2">${sec.tot.label}</td>
+      ${sec.tot.values.map((v,m)=>`<td id="bt-${sec.key}-${m}">${bgFmt(v)}</td>`).join('')}
+      <td id="bta-${sec.key}">${bgFmt(sec.tot.annual)}</td><td></td>
+    </tr>`;
+  });
+
+  // Net row (computed)
+  const net = dt.totals.net;
+  html += `<tr class="net-row">
+    <td colspan="2">Net Cash Flow (รายรับ − รายจ่าย)</td>
+    ${net.values.map((v,m)=>`<td class="${v>=0?'pos':'neg'}" id="bn-${m}">${bgFmtN(v)}</td>`).join('')}
+    <td class="${net.annual>=0?'pos':'neg'}" id="bna">${bgFmtN(net.annual)}</td>
+    <td></td>
+  </tr>`;
+
+  html += `</tbody>`;
+  el('bg-detail').innerHTML = html;
+}
+buildBudgetDetail();
+// Restore previously saved values (if any)
+setTimeout(loadSavedBudget, 0);
+
+function bgRecalc(sec, changedRow) {
+  const getV   = (s, r, m) => bgParse(document.getElementById(`bi-${s}-${r}-${m}`)?.value || 0);
+
+  // 1. Update the changed row's annual total
+  let rowAnn = 0;
+  for (let m = 0; m < 12; m++) rowAnn += getV(sec, changedRow, m);
+  const annCell = document.getElementById(`ba-${sec}-${changedRow}`);
+  if (annCell) annCell.textContent = bgFmt(rowAnn);
+
+  // 2. Recompute all section month totals + section annual
+  ['income','savings','fixed','variable'].forEach(s => {
+    let sAnn = 0;
+    for (let m = 0; m < 12; m++) {
+      let mTot = 0;
+      for (let r = 0; r < BG_ITEMS[s]; r++) mTot += getV(s, r, m);
+      const c = document.getElementById(`bt-${s}-${m}`);
+      if (c) c.textContent = bgFmt(mTot);
+      sAnn += mTot;
+    }
+    const ca = document.getElementById(`bta-${s}`);
+    if (ca) ca.textContent = bgFmt(sAnn);
+  });
+
+  // 3. Recompute net cash flow per month + annual
+  let netAnn = 0;
+  for (let m = 0; m < 12; m++) {
+    let inc = 0, sav = 0, fix = 0, vari = 0;
+    for (let r = 0; r < BG_ITEMS.income; r++)   inc  += getV('income',   r, m);
+    for (let r = 0; r < BG_ITEMS.savings; r++)  sav  += getV('savings',  r, m);
+    for (let r = 0; r < BG_ITEMS.fixed; r++)    fix  += getV('fixed',    r, m);
+    for (let r = 0; r < BG_ITEMS.variable; r++) vari += getV('variable', r, m);
+    const netM = inc - sav - fix - vari;
+    const nc = document.getElementById(`bn-${m}`);
+    if (nc) { nc.textContent = bgFmtN(netM); nc.className = netM >= 0 ? 'pos' : 'neg'; }
+    netAnn += netM;
+  }
+  const nca = document.getElementById('bna');
+  if (nca) { nca.textContent = bgFmtN(netAnn); nca.className = netAnn >= 0 ? 'pos' : 'neg'; }
+  // Sync investment total → overview
+  bgSyncInvOverview();
+}
+
+// ── BUDGET → OVERVIEW SYNC: inv_annual ──────────────────────────
+function bgSyncInvOverview() {
+  const getV = (s, r, m) => bgParse(document.getElementById(`bi-${s}-${r}-${m}`)?.value || 0);
+  // ใช้เฉพาะ savings row 0 = "US Stock / กองทุนผสม" (รวมรายปี)
+  let invAnn = 0;
+  for (let m = 0; m < 12; m++) invAnn += getV('savings', 0, m);
+  if (invAnn > 0) inv_annual = invAnn;
+  // Update overview KPIs
+  el('ov-sav').textContent   = thb(inv_annual);
+  el('ov-srate').textContent = `${(inv_annual/bg.annual_income*100).toFixed(1)}% of gross income`;
+  // Update projected
+  const cash = parseK(document.getElementById('fi-cash')?.value || '') || (fundStore[CASH_IDX]?.cash || 0);
+  const investVals = pf.holdings.slice(0, CASH_IDX).map((_,i) => parseK(document.getElementById(`fi-val-${i}`)?.value||''));
+  const grand = investVals.reduce((s,v)=>s+v,0) + cash;
+  const projEl = el('ov-proj');
+  if (projEl) {
+    projEl.textContent = thb(grand + inv_annual);
+    const projNote = el('ov-proj-note');
+    if (projNote) projNote.textContent = `+${thb(inv_annual)} แผนลงทุนทั้งปี · +${grand>0?((inv_annual/grand)*100).toFixed(1):0}%`;
+    const projSub = el('ov-proj-sub');
+    if (projSub) projSub.textContent = `ปัจจุบัน + แผนลงทุน ${thb(inv_annual)} ทั้งปี`;
+  }
+  // Sync Travel bucket target/monthly from budget
+  bgSyncTravelBucket();
+}
+
+function resetBudget() {
+  const dt = bg.detail;
+  [
+    {key:'income',   items:dt.income},
+    {key:'savings',  items:dt.savings},
+    {key:'fixed',    items:dt.fixed},
+    {key:'variable', items:dt.variable},
+  ].forEach(sec => {
+    sec.items.forEach((item, ri) => {
+      item.values.forEach((v, m) => {
+        const inp = document.getElementById(`bi-${sec.key}-${ri}-${m}`);
+        if (inp) inp.value = v ? bgFmt(v) : '';
+      });
+      bgRecalc(sec.key, ri);
+    });
+  });
+  bgSetDirty(false);
+}
+
+// ── BUDGET: DIRTY STATE ───────────────────────────────────────────
+function bgSetDirty(dirty) {
+  const dot = document.getElementById('bg-dirty-dot');
+  const btn = document.getElementById('bg-save-btn');
+  if (!dot || !btn) return;
+  dot.style.display = dirty ? 'inline-block' : 'none';
+  btn.style.borderColor  = dirty ? 'var(--blue)' : '';
+  btn.style.color        = dirty ? 'var(--blue)' : '';
+  btn.style.background   = dirty ? '#eff6ff'     : '';
+}
+
+// ── BUDGET: YEAR SWITCH ───────────────────────────────────────────
+let activeBudgetYear = 2026;
+const BG_LS_KEYS = {2026:'wealth_budget_2026_v1', 2027:'wealth_budget_2027_v1'};
+const BG_LS_KEY = BG_LS_KEYS[2026]; // legacy alias
+
+function switchBudgetYear(year) {
+  if (activeBudgetYear === year) return;
+  saveBudget(true); // silent save current year
+  activeBudgetYear = year;
+  document.querySelectorAll('.yr-btn').forEach(b => b.classList.remove('active'));
+  const yrBtn = el('yr-'+year); if (yrBtn) yrBtn.classList.add('active');
+  const ttl = el('bg-year-title'); if (ttl) ttl.textContent = 'งบประมาณ ' + year;
+  const dtl = el('bg-detail-title'); if (dtl) dtl.textContent = `Monthly Budget ${year} — รายละเอียดทุกรายการ`;
+  // Reset all inputs to zero first
+  ['income','savings','fixed','variable'].forEach(sec => {
+    for (let ri = 0; ri < BG_ITEMS[sec]; ri++) {
+      for (let m = 0; m < 12; m++) {
+        const inp = el(`bi-${sec}-${ri}-${m}`);
+        if (inp) inp.value = '';
+      }
+      bgRecalc(sec, ri);
+    }
+  });
+  bgSetDirty(false);
+  // Then try to load saved data for this year
+  const loaded = loadSavedBudget();
+  if (!loaded && year === 2026) resetBudget(); // restore original data for 2026
+}
+
+// ── BUDGET: SAVE TO LOCALSTORAGE ─────────────────────────────────
+function saveBudget(silent) {
+  const snapshot = {};
+  ['income','savings','fixed','variable'].forEach(sec => {
+    snapshot[sec] = [];
+    for (let ri = 0; ri < BG_ITEMS[sec]; ri++) {
+      snapshot[sec][ri] = [];
+      for (let m = 0; m < 12; m++) {
+        const inp = document.getElementById(`bi-${sec}-${ri}-${m}`);
+        snapshot[sec][ri][m] = inp ? bgParse(inp.value) : 0;
+      }
+    }
+  });
+  snapshot._ts = new Date().toISOString();
+  localStorage.setItem(BG_LS_KEYS[activeBudgetYear] || BG_LS_KEY, JSON.stringify(snapshot));
+
+  bgSetDirty(false);
+  if (silent) return;
+  const btn = document.getElementById('bg-save-btn');
+  btn.textContent = '✓ Saved!';
+  btn.style.color = 'var(--green)';
+  btn.style.borderColor = 'var(--green)';
+  btn.style.background = '#f0fdf4';
+  setTimeout(() => {
+    btn.textContent = '💾 Save';
+    btn.style.color = btn.style.borderColor = btn.style.background = '';
+  }, 2000);
+}
+
+function loadSavedBudget() {
+  try {
+    const raw = localStorage.getItem(BG_LS_KEYS[activeBudgetYear] || BG_LS_KEY);
+    if (!raw) return false;
+    const snap = JSON.parse(raw);
+    ['income','savings','fixed','variable'].forEach(sec => {
+      if (!snap[sec]) return;
+      snap[sec].forEach((row, ri) => {
+        row.forEach((v, m) => {
+          const inp = document.getElementById(`bi-${sec}-${ri}-${m}`);
+          if (inp) inp.value = v ? bgFmt(v) : '';
+        });
+        bgRecalc(sec, ri);
+      });
+    });
+    // Show timestamp of last save
+    if (snap._ts) {
+      const ts = new Date(snap._ts).toLocaleString('th-TH', {dateStyle:'short',timeStyle:'short'});
+      const btn = document.getElementById('bg-save-btn');
+      if (btn) btn.title = `บันทึกล่าสุด: ${ts}`;
+    }
+    bgSyncInvOverview();
+    return true;
+  } catch(e) { return false; }
+}
+
+// ── BUDGET: EXPORT EXCEL ─────────────────────────────────────────
+function exportBudgetExcel() {
+  const dt = bg.detail;
+  const months = bg.months;
+  const getV = (s, r, m) => bgParse(document.getElementById(`bi-${s}-${r}-${m}`)?.value || 0);
+  const rows = [];
+
+  // Title + header
+  rows.push(['Monthly Budget 2026 — Wealth Dashboard', '', ...months, 'รวมปี', 'เป้า/เดือน']);
+  rows.push([]);
+
+  const sections = [
+    {key:'income',   label:'รายรับ',          items:dt.income,   tot:dt.totals.income},
+    {key:'savings',  label:'เงินออม+ลงทุน',   items:dt.savings,  tot:dt.totals.savings},
+    {key:'fixed',    label:'ค่าใช้จ่ายคงที่',  items:dt.fixed,    tot:dt.totals.fixed},
+    {key:'variable', label:'ค่าใช้จ่ายผันแปร', items:dt.variable, tot:dt.totals.variable},
+  ];
+
+  sections.forEach(sec => {
+    // Section header
+    rows.push([sec.label]);
+
+    // Item rows
+    sec.items.forEach((item, ri) => {
+      const vals = Array.from({length:12}, (_, m) => getV(sec.key, ri, m));
+      const ann  = vals.reduce((a,b)=>a+b, 0);
+      rows.push([item.cat, item.label, ...vals, ann, item.target || '']);
+    });
+
+    // Section total
+    const totV = Array.from({length:12}, (_, m) => {
+      let t = 0;
+      for (let r = 0; r < BG_ITEMS[sec.key]; r++) t += getV(sec.key, r, m);
+      return t;
+    });
+    rows.push(['', sec.tot.label, ...totV, totV.reduce((a,b)=>a+b,0), '']);
+    rows.push([]);
+  });
+
+  // Net cash flow row
+  const netV = Array.from({length:12}, (_, m) => {
+    let inc=0, sav=0, fix=0, vari=0;
+    for (let r=0;r<BG_ITEMS.income;r++)   inc  += getV('income',   r, m);
+    for (let r=0;r<BG_ITEMS.savings;r++)  sav  += getV('savings',  r, m);
+    for (let r=0;r<BG_ITEMS.fixed;r++)    fix  += getV('fixed',    r, m);
+    for (let r=0;r<BG_ITEMS.variable;r++) vari += getV('variable', r, m);
+    return inc - sav - fix - vari;
+  });
+  rows.push(['', 'Net Cash Flow', ...netV, netV.reduce((a,b)=>a+b,0), '']);
+
+  // Build sheet
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+
+  // Column widths
+  ws['!cols'] = [
+    {wch:10},{wch:28},
+    ...Array(12).fill({wch:11}),
+    {wch:12},{wch:12}
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Monthly Budget 2026');
+
+  const today = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `Budget_2026_${today}.xlsx`);
+}
+
+// Patch bgOnBlur to also mark dirty
+const _origBgOnBlur = bgOnBlur;
+function bgOnBlur(inp, sec, ri) {
+  const raw = bgParse(inp.value);
+  inp.value = raw ? bgFmt(raw) : '';
+  bgRecalc(sec, ri);
+  bgSetDirty(true);
+}
+
+// ── BUCKETS (EDITABLE) ────────────────────────────────────────────
+const BK_LS_KEY = 'wealth_buckets_v1';
+const bkCfg = [
+  {k:'ef',     icon:'🛡️', col:'g', targetLabel:'เป้า 3 เดือน'},
+  {k:'travel', icon:'✈️', col:'a', targetLabel:'เป้าต่อปี'},
+  {k:'dca',    icon:'📈', col:'b', targetLabel:'ไม่มีเป้า'},
+];
+
+// Mutable store for bucket values
+const bkStore = {};
+bkCfg.forEach(cfg => {
+  const b = D.buckets[cfg.k];
+  bkStore[cfg.k] = {current: b.current||0, target: b.target||0, monthly: b.monthly||0};
+});
+// Auto-init: Travel target/monthly from Budget "Travel Fund 1" annual
+const _tvlAnnInit = bg.detail.savings[3]?.annual || 0;
+if (_tvlAnnInit > 0) {
+  bkStore.travel.target  = _tvlAnnInit;
+  bkStore.travel.monthly = Math.round(_tvlAnnInit / 12);
+}
+// Auto-init: DCA current from Portfolio cash on hand
+bkStore.dca.current = fundStore[CASH_IDX]?.cash || bk.dca.current || 0;
+
+function buildBuckets() {
+  el('bk-grid').innerHTML = '';
+  el('bk-prog').innerHTML = '';
+  bkCfg.forEach(cfg => {
+    const b   = D.buckets[cfg.k];
+    const s   = bkStore[cfg.k];
+    const cur = s.current, tgt = s.target, mo = s.monthly;
+    const prog = tgt > 0 ? Math.min(100, cur/tgt*100) : (cur > 0 ? 100 : 0);
+    const done = tgt > 0 ? cur >= tgt : cur > 0;
+
+    el('bk-grid').innerHTML += `
+      <div class="bk" id="bk-card-${cfg.k}">
+        <div class="bk-icon">${cfg.icon}</div>
+        <div class="bk-name">${b.name}</div>
+        <div class="bk-desc">${b.desc||cfg.targetLabel}${b.bank?' · '+b.bank:''}</div>
+
+        <div style="margin:4px 0 2px">
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin-bottom:2px">ยอดปัจจุบัน</div>
+          <input class="bk-inp sz-val" id="bk-cur-${cfg.k}" type="text"
+            value="${cur ? Math.round(cur).toLocaleString('th-TH') : ''}" placeholder="—"
+            onfocus="bkFocus(this)" onblur="bkBlur(this,'${cfg.k}','current')"
+            oninput="bkLive('${cfg.k}')">
+        </div>
+
+        <div style="margin:8px 0 2px;display:flex;gap:16px">
+          <div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin-bottom:2px">เป้าหมาย</div>
+            <input class="bk-inp sz-tgt" id="bk-tgt-${cfg.k}" type="text"
+              value="${tgt ? Math.round(tgt).toLocaleString('th-TH') : ''}" placeholder="ไม่กำหนด"
+              onfocus="bkFocus(this)" onblur="bkBlur(this,'${cfg.k}','target')"
+              oninput="bkLive('${cfg.k}')">
+          </div>
+          <div>
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin-bottom:2px">DCA/เดือน</div>
+            <input class="bk-inp sz-mo" id="bk-mo-${cfg.k}" type="text"
+              value="${mo ? Math.round(mo).toLocaleString('th-TH') : ''}" placeholder="—"
+              onfocus="bkFocus(this)" onblur="bkBlur(this,'${cfg.k}','monthly')"
+              oninput="">
+          </div>
+        </div>
+
+        <div class="track" style="margin:10px 0 4px"><div class="fill ${cfg.col}" id="bk-bar-${cfg.k}" style="width:${prog.toFixed(1)}%"></div></div>
+        <span class="badge ${done?'ok':'wip'}" id="bk-badge-${cfg.k}">${done?'✓ สำเร็จ':'กำลังสะสม'}</span>
+      </div>`;
+
+    el('bk-prog').innerHTML += `
+      <div class="prog" id="bk-prog-${cfg.k}">
+        <div class="prog-hdr">
+          <span class="prog-lbl">${cfg.icon} ${b.name}</span>
+          <span class="prog-val" id="bk-prog-lbl-${cfg.k}">${thb(cur)} / ${tgt?thb(tgt):'∞'}  (${prog.toFixed(0)}%)</span>
+        </div>
+        <div class="track" style="height:12px"><div class="fill ${cfg.col}" id="bk-pbar-${cfg.k}" style="width:${prog.toFixed(1)}%"></div></div>
+      </div>`;
+  });
+}
+
+function bkFocus(inp) {
+  const raw = +(String(inp.value).replace(/[^0-9.-]/g,'')) || 0;
+  inp.value = raw || '';
+  inp.select();
+}
+function bkBlur(inp, k, field) {
+  const raw = +(String(inp.value).replace(/[^0-9.-]/g,'')) || 0;
+  inp.value = raw ? Math.round(raw).toLocaleString('th-TH') : '';
+  bkStore[k][field] = raw;
+  bkLive(k);
+  bkSetDirty(true);
+}
+function bkLive(k) {
+  const cur = +(String(el(`bk-cur-${k}`)?.value||'').replace(/[^0-9.-]/g,'')) || bkStore[k].current;
+  const tgt = +(String(el(`bk-tgt-${k}`)?.value||'').replace(/[^0-9.-]/g,'')) || bkStore[k].target;
+  const prog = tgt > 0 ? Math.min(100, cur/tgt*100) : (cur > 0 ? 100 : 0);
+  const done = tgt > 0 ? cur >= tgt : cur > 0;
+  const barEl  = el(`bk-bar-${k}`);  if (barEl)  barEl.style.width  = prog.toFixed(1)+'%';
+  const pbarEl = el(`bk-pbar-${k}`); if (pbarEl) pbarEl.style.width = prog.toFixed(1)+'%';
+  const badgeEl = el(`bk-badge-${k}`);
+  if (badgeEl) { badgeEl.textContent = done?'✓ สำเร็จ':'กำลังสะสม'; badgeEl.className='badge '+(done?'ok':'wip'); }
+  const plblEl = el(`bk-prog-lbl-${k}`);
+  if (plblEl) plblEl.textContent = `${thb(cur)} / ${tgt?thb(tgt):'∞'}  (${prog.toFixed(0)}%)`;
+}
+function bkSetDirty(d) {
+  const dot = el('bk-dirty-dot'), btn = el('bk-save-btn');
+  if (!dot||!btn) return;
+  dot.style.display = d?'inline-block':'none';
+  btn.style.borderColor = d?'var(--blue)':''; btn.style.color=d?'var(--blue)':''; btn.style.background=d?'#eff6ff':'';
+}
+// ── BUCKET AUTO-SYNC ─────────────────────────────────────────────
+// Travel: target & monthly ← Budget "Travel Fund 1" (savings row 3) annual
+function bgSyncTravelBucket() {
+  const getV = (s, r, m) => bgParse(document.getElementById(`bi-${s}-${r}-${m}`)?.value || 0);
+  let tvlAnn = 0;
+  for (let m = 0; m < 12; m++) tvlAnn += getV('savings', 3, m);
+  if (!tvlAnn) tvlAnn = bg.detail.savings[3]?.annual || 0;
+  bkStore.travel.target  = tvlAnn;
+  bkStore.travel.monthly = tvlAnn > 0 ? Math.round(tvlAnn / 12) : 0;
+  const tgtInp = el('bk-tgt-travel');
+  if (tgtInp) tgtInp.value = tvlAnn ? Math.round(tvlAnn).toLocaleString('th-TH') : '';
+  const moInp  = el('bk-mo-travel');
+  if (moInp)  moInp.value  = bkStore.travel.monthly ? Math.round(bkStore.travel.monthly).toLocaleString('th-TH') : '';
+  if (tvlAnn) bkLive('travel');
+}
+
+// DCA Cash: current ← Portfolio "Cash on hand"
+function bkSyncCashFromPortfolio(cash) {
+  const v = cash !== undefined ? cash : (fundStore[CASH_IDX]?.cash || 0);
+  if (!v && v !== 0) return;
+  bkStore.dca.current = v;
+  const inp = el('bk-cur-dca');
+  if (inp) { inp.value = v ? Math.round(v).toLocaleString('th-TH') : ''; bkLive('dca'); }
+}
+
+function saveBuckets() {
+  const snap = {};
+  bkCfg.forEach(cfg => { snap[cfg.k] = {...bkStore[cfg.k]}; });
+  snap._ts = new Date().toISOString();
+  localStorage.setItem(BK_LS_KEY, JSON.stringify(snap));
+  bkSetDirty(false);
+  const btn = el('bk-save-btn');
+  btn.textContent='✓ Saved!'; btn.style.color='var(--green)'; btn.style.borderColor='var(--green)'; btn.style.background='#f0fdf4';
+  setTimeout(()=>{ btn.textContent='💾 Save'; btn.style.color=btn.style.borderColor=btn.style.background=''; },2000);
+}
+function resetBuckets() {
+  bkCfg.forEach(cfg => {
+    const b = D.buckets[cfg.k];
+    bkStore[cfg.k] = {current:b.current||0, target:b.target||0, monthly:b.monthly||0};
+  });
+  buildBuckets();
+  bkSetDirty(false);
+}
+function loadSavedBuckets() {
+  try {
+    const raw = localStorage.getItem(BK_LS_KEY); if (!raw) return;
+    const snap = JSON.parse(raw);
+    bkCfg.forEach(cfg => { if (snap[cfg.k]) Object.assign(bkStore[cfg.k], snap[cfg.k]); });
+    buildBuckets();
+  } catch(e) {}
+}
+
+buildBuckets();
+setTimeout(() => {
+  loadSavedBuckets();
+  // Re-apply auto-sync after localStorage load (budget & portfolio override saved values)
+  bgSyncTravelBucket();
+  bkSyncCashFromPortfolio();
+}, 0);
+
+// ── TAX — Editable Form ───────────────────────────────────────────
+const TAX_DEFAULTS = {
+  gross:          tx.gross,
+  personal_deduct:tx.personal_deduct,
+  sso:            tx.sso,
+  esg:            tx.esg,
+  health_ins:     tx.health_ins,
+  life_ins:       tx.life_ins,
+  ssf:            0,
+  rmf:            0,
+  wht:            tx.wht_paid,
+};
+
+function txFmt(n) { return n ? Math.round(n).toLocaleString('th-TH') : ''; }
+function txParse(inp) { return +(String(inp.value).replace(/[^0-9.-]/g,'')) || 0; }
+function txFocus(inp) {
+  const raw = txParse(inp);
+  inp.value = raw || '';
+  inp.select();
+}
+function txBlur(inp) {
+  const raw = txParse(inp);
+  inp.value = txFmt(raw);
+  calcTax();
+}
+
+function initTaxInputs(vals) {
+  el('ti-gross').value    = txFmt(vals.gross);
+  el('ti-personal').value = txFmt(vals.personal_deduct);
+  el('ti-sso').value      = txFmt(vals.sso);
+  el('ti-esg').value      = txFmt(vals.esg);
+  el('ti-health').value   = txFmt(vals.health_ins);
+  el('ti-life').value     = txFmt(vals.life_ins);
+  el('ti-ssf').value      = txFmt(vals.ssf);
+  el('ti-rmf').value      = txFmt(vals.rmf);
+  el('ti-wht').value      = txFmt(vals.wht);
+}
+
+function calcTax() {
+  const gross    = txParse(el('ti-gross'))    || 0;
+  const personal = txParse(el('ti-personal')) || 0;
+  const sso      = txParse(el('ti-sso'))      || 0;
+  const esg      = txParse(el('ti-esg'))      || 0;
+  const health   = txParse(el('ti-health'))   || 0;
+  const life     = txParse(el('ti-life'))     || 0;
+  const ssf      = txParse(el('ti-ssf'))      || 0;
+  const rmf      = txParse(el('ti-rmf'))      || 0;
+  const wht      = txParse(el('ti-wht'))      || 0;
+
+  // Deductions
+  const expDeduct = Math.min(gross * 0.5, 100000);
+  const totalDeduct = expDeduct + personal + sso + esg + health + life + ssf + rmf;
+  const netTaxable = Math.max(0, gross - totalDeduct);
+
+  // Thai 2568 progressive tax
+  const brackets = [
+    [150000, 0],
+    [150000, 0.05],
+    [200000, 0.10],
+    [250000, 0.15],
+    [250000, 0.20],
+    [1000000, 0.25],
+    [Infinity, 0.30],
+  ];
+  let remaining = netTaxable;
+  let taxTotal  = 0;
+  const perBracket = [];
+  let floor = 0;
+  brackets.forEach(([band, rate]) => {
+    const taxable = Math.min(remaining, band);
+    const t = taxable * rate;
+    taxTotal += t;
+    perBracket.push(t);
+    remaining -= taxable;
+    floor += band;
+  });
+
+  const refund = wht - taxTotal;
+  const effRate = gross > 0 ? taxTotal / gross * 100 : 0;
+  const esgBenefit = esg * 0.25; // approx marginal rate saving
+
+  // Update auto-calc field
+  el('td-exp').textContent = expDeduct.toLocaleString('th-TH', {maximumFractionDigits:0});
+
+  // Update summary panel
+  el('td-total-deduct').textContent = thb(totalDeduct);
+  el('td-net').textContent          = thb(netTaxable);
+  el('td-tax').textContent          = thb(taxTotal);
+
+  // Update KPI bar
+  el('t-net-taxable').textContent = thb(netTaxable);
+  el('t-net-pct').textContent     = `${((netTaxable/gross)*100||0).toFixed(1)}% of gross`;
+  el('t-deduct').textContent      = thb(totalDeduct);
+  el('t-dsub').textContent        = `${((totalDeduct/gross)*100||0).toFixed(1)}% of gross`;
+  el('t-tax').textContent         = thb(taxTotal);
+  el('t-eff').textContent         = `Effective rate ${effRate.toFixed(2)}%`;
+  el('t-refund').textContent      = refund >= 0 ? `+${thb(refund)}` : thb(refund);
+  el('t-refund').className        = 'kpi-num ' + (refund >= 0 ? 'g' : 'r');
+  el('t-refund-note').textContent = refund >= 0 ? 'WHT > ภาษีจริง ✓' : 'ต้องจ่ายเพิ่ม ⚠';
+
+  // Bracket table
+  ['tb-1','tb-2','tb-3','tb-4','tb-5','tb-6'].forEach((id, i) => {
+    const amt = perBracket[i + 1];
+    const e = el(id);
+    if (e) {
+      e.textContent = amt > 0 ? thb(amt) : '—';
+      e.className = 'nr' + (amt > 0 ? ' bold' : ' m');
+    }
+  });
+
+  // ESG benefit card
+  el('t-esg-benefit').textContent = thb(esgBenefit);
+  el('t-esg-inv-sm').textContent  = thb(esg);
+
+  // Waterfall
+  const wfEl = el('t-wf');
+  const wfItems = [
+    {l:'รายได้รวม (Gross)',            v:gross,      sign:'+', pct:100,                          bold:true},
+    {l:'หัก ค่าใช้จ่าย 50% (max 100k)', v:expDeduct,  sign:'-', pct:expDeduct/gross*100},
+    {l:'หัก ค่าลดหย่อนส่วนตัว',       v:personal,   sign:'-', pct:personal/gross*100},
+    {l:'หัก ประกันสังคม',              v:sso,        sign:'-', pct:sso/gross*100},
+    {l:'หัก Thai ESG',                 v:esg,        sign:'-', pct:esg/gross*100},
+    {l:'หัก ประกันสุขภาพ',            v:health,     sign:'-', pct:health/gross*100},
+    {l:'หัก ประกันชีวิต',             v:life,       sign:'-', pct:life/gross*100},
+    {l:'หัก SSF',                     v:ssf,        sign:'-', pct:ssf/gross*100},
+    {l:'หัก RMF',                     v:rmf,        sign:'-', pct:rmf/gross*100},
+    {l:'เงินได้สุทธิ',                 v:netTaxable, sign:'=', pct:netTaxable/gross*100, bold:true},
+    {l:'ภาษีที่ต้องจ่าย',              v:taxTotal,   sign:'=', pct:taxTotal/gross*100,   isRed:true},
+    {l:'WHT หัก ณ ที่จ่ายแล้ว',       v:wht,        sign:'-', pct:wht/gross*100},
+    {l:refund>=0?'คืนภาษี ✓':'จ่ายภาษีเพิ่ม ⚠', v:Math.abs(refund), sign:refund>=0?'+':'-',
+      pct:Math.abs(refund)/gross*100, isGreen:refund>=0, isRed:refund<0},
+  ];
+  wfEl.innerHTML = wfItems.filter(it=>it.v>0||it.sign==='=').map(it => {
+    const cls  = it.isGreen ? 'g' : it.isRed ? 'r' : '';
+    const barC = it.sign==='-' ? '#c0392b' : it.sign==='+' ? '#1a6b3a' : '#1a2744';
+    const bld  = it.bold ? 'font-weight:700;font-size:13px' : '';
+    return `<div class="wf-r">
+      <span class="wf-l" style="${bld}">${it.l}</span>
+      <div class="wf-track"><div class="wf-bar" style="width:${Math.min(100,it.pct||0)}%;background:${barC}"></div></div>
+      <span class="wf-v ${cls}" style="${bld}">${it.sign} ${thb(it.v)}</span>
+    </div>`;
+  }).join('');
+}
+
+function resetTax() {
+  initTaxInputs(TAX_DEFAULTS);
+  calcTax();
+}
+
+// ── TAX SAVE / LOAD ───────────────────────────────────────────────
+const TX_LS_KEY = 'wealth_tax_v1';
+function saveTax() {
+  const snap = {
+    gross:    txParse(el('ti-gross'))   ||0,
+    personal: txParse(el('ti-personal'))||0,
+    sso:      txParse(el('ti-sso'))     ||0,
+    esg:      txParse(el('ti-esg'))     ||0,
+    health:   txParse(el('ti-health'))  ||0,
+    life:     txParse(el('ti-life'))    ||0,
+    ssf:      txParse(el('ti-ssf'))     ||0,
+    rmf:      txParse(el('ti-rmf'))     ||0,
+    wht:      txParse(el('ti-wht'))     ||0,
+    _ts: new Date().toISOString()
+  };
+  localStorage.setItem(TX_LS_KEY, JSON.stringify(snap));
+  const btn = el('tx-save-btn');
+  btn.textContent='✓ Saved!'; btn.style.color='var(--green)'; btn.style.borderColor='var(--green)'; btn.style.background='#f0fdf4';
+  setTimeout(()=>{ btn.textContent='💾 Save'; btn.style.color=btn.style.borderColor=btn.style.background=''; },2000);
+}
+function loadTax() {
+  try {
+    const raw = localStorage.getItem(TX_LS_KEY); if (!raw) return;
+    const s = JSON.parse(raw);
+    initTaxInputs({
+      gross:tx.gross, personal_deduct:tx.personal_deduct, sso:tx.sso,
+      esg:tx.esg, health_ins:tx.health_ins, life_ins:tx.life_ins,
+      ssf:0, rmf:0, wht:tx.wht_paid
+    });
+    if (s.gross)    el('ti-gross').value    = txFmt(s.gross);
+    if (s.personal) el('ti-personal').value = txFmt(s.personal);
+    if (s.sso)      el('ti-sso').value      = txFmt(s.sso);
+    if (s.esg)      el('ti-esg').value      = txFmt(s.esg);
+    if (s.health)   el('ti-health').value   = txFmt(s.health);
+    if (s.life)     el('ti-life').value     = txFmt(s.life);
+    if (s.ssf)      el('ti-ssf').value      = txFmt(s.ssf);
+    if (s.rmf)      el('ti-rmf').value      = txFmt(s.rmf);
+    if (s.wht)      el('ti-wht').value      = txFmt(s.wht);
+    calcTax();
+    if (s._ts) {
+      const btn = el('tx-save-btn');
+      if (btn) btn.title = 'บันทึกล่าสุด: '+new Date(s._ts).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'});
+    }
+  } catch(e) {}
+}
+
+// Init tax on load
+initTaxInputs(TAX_DEFAULTS);
+calcTax();
+setTimeout(loadTax, 0);
+
+// ── US PORTFOLIO INTEGRATION ──────────────────────────────────────
+async function loadUSPortfolio() {
+  const sec = el('us-stock-section');
+  const btn = el('us-refresh-btn');
+  btn.textContent = '…';
+  btn.disabled = true;
+  try {
+    const resp = await fetch('/api/us-portfolio', {signal: AbortSignal.timeout(8000)});
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+    renderUSPortfolio(data);
+  } catch(e) {
+    sec.innerHTML = `<div class="us-loading" style="color:var(--red)">
+      ⚠ ไม่สามารถโหลด US Stocks ได้<br>
+      <small style="color:var(--muted)">ตรวจสอบว่า US Portfolio (localhost:8080) กำลังทำงานอยู่</small><br>
+      <button class="xlink-btn" style="margin-top:8px" onclick="loadUSPortfolio()">ลองอีกครั้ง</button>
+    </div>`;
+  }
+  btn.textContent = '↻ Refresh';
+  btn.disabled = false;
+}
+
+function renderUSPortfolio(data) {
+  const sec   = el('us-stock-section');
+  const s     = data.summary || {};
+  const hlds  = data.holdings || [];
+  const fmtUSD = n => n != null ? '$' + Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : '—';
+  const fmtTHB = n => n != null ? thb(Math.abs(n)) : '—';
+
+  // Summary bar — THB primary, USD secondary
+  const sumBar = el('us-summary-bar');
+  sumBar.style.display = 'block';
+  const pnlSign = s.total_pnl_usd >= 0 ? '+' : '-';
+  const pnlCls  = s.total_pnl_usd >= 0 ? 'g' : 'r';
+  usMvThb = s.total_mv_thb || 0;  // cache for p-total-note
+  el('us-mv-thb').textContent  = fmtTHB(s.total_mv_thb);
+  el('us-mv-usd').textContent  = fmtUSD(s.total_mv_usd);
+  // Refresh p-total (Thai + cash) — US value shown in note only
+  const _fundNow = fundStore.slice(0, CASH_IDX).reduce((s,fd)=>s+(fd.value||0), 0);
+  const _cashNow = fundStore[CASH_IDX]?.cash || 0;
+  el('p-total').textContent = thb(_fundNow + _cashNow);
+  updatePTotalNote(_fundNow, _cashNow);
+  // Refresh FIRE calc with updated US value
+  recalcFire();
+  el('us-cost-thb').textContent= fmtTHB(s.total_cost_thb);
+  el('us-cost-usd').textContent= fmtUSD(s.total_cost_usd);
+  el('us-pnl-thb').textContent = (s.total_pnl_usd>=0?'+':'')+fmtTHB(s.total_pnl_thb) + '  ' + pnlSign + (Math.abs(s.total_pnl_pct)||0).toFixed(2) + '%';
+  el('us-pnl-thb').className   = 'kpi-num ' + pnlCls;
+  el('us-pnl-usd').textContent = pnlSign + fmtUSD(s.total_pnl_usd);
+  el('us-pnl-usd').className   = 'kpi-note ' + pnlCls;
+  el('us-fx').textContent      = '฿' + (s.fx_rate || '—') + ' / USD';
+
+  if (hlds.length === 0) {
+    sec.innerHTML = '<div class="us-loading">ไม่มีข้อมูล holdings</div>';
+    return;
+  }
+
+  const TICK_COLORS = {AMZN:'#ff9900',PLTR:'#7b2d8b',TSM:'#00539b',NVDA:'#76b900',NBIS:'#e45c2b',ZETA:'#0066ff'};
+  const cards = hlds.map(h => {
+    const col    = TICK_COLORS[h.ticker] || '#1d4ed8';
+    const hasMV  = h.mv_usd != null;
+    const pnlCls = (h.pnl_usd || 0) >= 0 ? 'g' : 'r';
+    const pnlSign2 = (h.pnl_usd || 0) >= 0 ? '+' : '-';
+    const chgCls = (h.change_pct || 0) >= 0 ? 'g' : 'r';
+    return `<div class="us-card" style="border-top-color:${col}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="us-card-ticker" style="color:${col}">${h.ticker}</div>
+          <div class="us-card-theme">${h.theme || ''}</div>
+        </div>
+        <span class="us-action">${(h.action||'').split(' ')[0]}</span>
+      </div>
+      <div class="us-card-row"><span class="us-card-lbl">หุ้นที่ถือ</span><span class="us-card-val">${h.shares} sh</span></div>
+      <div class="us-card-row"><span class="us-card-lbl">ราคาปัจจุบัน</span>
+        <span class="us-card-val ${chgCls}">${h.price ? '$'+h.price.toFixed(2) : '—'} ${h.change_pct!=null?((h.change_pct>=0?'+':'')+h.change_pct.toFixed(2)+'%'):''}</span></div>
+      <div class="us-card-row"><span class="us-card-lbl">ต้นทุน avg</span><span class="us-card-val">$${h.avg_cost.toFixed(2)}</span></div>
+      <div class="us-card-row"><span class="us-card-lbl">Market Value (฿)</span><span class="us-card-val">${hasMV && h.mv_thb != null ? fmtTHB(h.mv_thb) : '—'}</span></div>
+      <div class="us-card-row"><span class="us-card-lbl">Market Value ($)</span><span class="us-card-val" style="color:var(--muted)">${hasMV ? fmtUSD(h.mv_usd) : '—'}</span></div>
+      <div class="us-card-row"><span class="us-card-lbl">P&amp;L (฿)</span>
+        <span class="us-card-val ${pnlCls}">${hasMV&&h.pnl_usd!=null ? pnlSign2+fmtTHB(h.pnl_thb)+' ('+pnlSign2+(Math.abs(h.pnl_pct)||0).toFixed(1)+'%)' : '—'}</span></div>
+    </div>`;
+  });
+
+  sec.innerHTML = `<div class="us-stock-grid">${cards.join('')}</div>`;
+  el('us-updated').textContent = 'อัพเดต ' + new Date().toLocaleTimeString('th-TH');
+}
+
+// Load US portfolio on tab click
+document.querySelector('.tab[data-tab="portfolio"]').addEventListener('click', () => {
+  setTimeout(loadUSPortfolio, 100);
+});
+loadUSPortfolio();
+
+// ── FIRE PLANNING ─────────────────────────────────────────────────
+// ── FIRE Input Comma Formatter ────────────────────────────────
+function fmtFireInp(inp) {
+  const pos = inp.selectionStart;
+  const raw = inp.value.replace(/[^0-9]/g, '');
+  if (raw === '') { inp.value = ''; return; }
+  const formatted = parseInt(raw, 10).toLocaleString('th-TH');
+  const diff = formatted.length - inp.value.length;
+  inp.value = formatted;
+  try { inp.setSelectionRange(pos + diff, pos + diff); } catch(e) {}
+}
+function fmtFireVal(id, num) {
+  const inp = el(id);
+  if (inp && num != null && !isNaN(num))
+    inp.value = Math.round(num).toLocaleString('th-TH');
+}
+
+const FIRE_LS_KEY = 'fire_assumptions_v1';
+
+// ── Asset Liberty Status System ────────────────────────────────
+const FIRE_STATUSES = [
+  { min:   0, max:   5, level: 'Level 2', pill: 'Accumulation',
+    pillBg: '#E6F1FB', pillColor: '#0C447C',
+    label: 'กำลังไต่เต้า', dotColor: '#E24B4A',
+    statusBg: '#fef2f2', statusColor: '#b91c1c',
+    desc: 'พอร์ตเพิ่งเริ่มสะสม ทุกบาทที่ลงทุนตอนนี้คือ compound ที่ทรงพลังที่สุด — รักษาวินัย DCA ไว้' },
+  { min:   5, max:  15, level: 'Level 2', pill: 'Accumulation',
+    pillBg: '#E6F1FB', pillColor: '#0C447C',
+    label: 'ยังต้องเร่งอีก', dotColor: '#D85A30',
+    statusBg: '#fff7ed', statusColor: '#c2410c',
+    desc: 'momentum กำลังมา แต่ยังต้องการเวลาอีกมาก — พิจารณาเพิ่มอัตราออมหรือหา income stream เพิ่ม' },
+  { min:  15, max:  35, level: 'Level 2', pill: 'Accumulation',
+    pillBg: '#E6F1FB', pillColor: '#0C447C',
+    label: 'กำลังสะสมพลัง', dotColor: '#EF9F27',
+    statusBg: '#FAEEDA', statusColor: '#633806',
+    desc: 'พอร์ตโตดีและ compound กำลังทำงาน — ถึงเวลา optimize allocation และ tax efficiency' },
+  { min:  35, max:  75, level: 'Level 3', pill: 'Momentum',
+    pillBg: '#EEEDFE', pillColor: '#3C3489',
+    label: 'ใกล้แล้ว อย่าหยุด', dotColor: '#378ADD',
+    statusBg: '#eff6ff', statusColor: '#1d4ed8',
+    desc: 'passive income เริ่มครอบคลุมค่าใช้จ่ายส่วนหนึ่ง — ยิ่งใกล้ FIRE compound จะเร่งเองมากขึ้น' },
+  { min:  75, max: 100, level: 'Level 3', pill: 'Momentum',
+    pillBg: '#EEEDFE', pillColor: '#3C3489',
+    label: 'เกือบถึงแล้ว', dotColor: '#1D9E75',
+    statusBg: '#E1F5EE', statusColor: '#085041',
+    desc: 'passive income ครอบคลุมค่าใช้จ่ายส่วนใหญ่ — Coast FIRE ผ่านแล้ว ทบทวน withdrawal strategy' },
+  { min: 100, max: Infinity, level: 'Level 4', pill: 'Freedom',
+    pillBg: '#E1F5EE', pillColor: '#085041',
+    label: 'Financial Freedom', dotColor: '#1D9E75',
+    statusBg: '#E1F5EE', statusColor: '#085041',
+    desc: 'passive income ครอบคลุมค่าใช้จ่ายทั้งหมด — ทำงานเพราะอยาก ไม่ใช่เพราะต้อง' },
+];
+function getFireStatus(ratioPct) {
+  return FIRE_STATUSES.find(s => ratioPct >= s.min && ratioPct < s.max)
+    ?? FIRE_STATUSES[FIRE_STATUSES.length - 1];
+}
+function renderFireAssetLiberty(current, monthlyExp, fireNumber) {
+  const passiveIncome = current * 0.04 / 12;
+  const ratioPct = monthlyExp > 0 ? (passiveIncome / monthlyExp) * 100 : 0;
+  const st = getFireStatus(ratioPct);
+
+  // KPI card — Freedom Ratio
+  const frEl = el('fire-freedom-ratio');
+  if (frEl) frEl.textContent = ratioPct.toFixed(1) + '%';
+
+  // Header badge (top-right of section)
+  const badge = el('fire-level-badge');
+  if (badge) { badge.textContent = st.level + ' — ' + st.pill; badge.style.background = st.pillBg; badge.style.color = st.pillColor; badge.style.border = 'none'; }
+
+  // Asset Liberty card — level + pill
+  const alnEl = el('fire-al-level-num');
+  if (alnEl) alnEl.textContent = st.level;
+  const alpEl = el('fire-al-level-pill');
+  if (alpEl) { alpEl.textContent = st.pill; alpEl.style.background = st.pillBg; alpEl.style.color = st.pillColor; }
+
+  // Progress bar
+  const ratioEl = el('fire-al-ratio-pct');
+  if (ratioEl) ratioEl.textContent = ratioPct.toFixed(1) + '%';
+  const fillEl = el('fire-al-progress-fill');
+  if (fillEl) fillEl.style.width = Math.min(ratioPct, 100).toFixed(2) + '%';
+  const tgtEl = el('fire-al-target-label');
+  if (tgtEl) tgtEl.textContent = 'FIRE ' + (fireNumber >= 1e6 ? '฿' + (fireNumber/1e6).toFixed(1) + 'M' : thb(fireNumber));
+
+  // Status pill
+  const pillEl = el('fire-al-status-pill');
+  if (pillEl) pillEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;
+    font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;background:${st.statusBg}">
+    <span style="width:6px;height:6px;border-radius:50%;background:${st.dotColor};flex-shrink:0"></span>
+    <span style="color:${st.statusColor}">${st.label}</span></span>`;
+
+  // Description
+  const descEl = el('fire-al-status-desc');
+  if (descEl) descEl.textContent = st.desc;
+}
+let _fireChart = null;
+
+function _fireGetLivePortfolio() {
+  const fundVal = fundStore.slice(0, CASH_IDX).reduce((s,fd) => s + (fd.value || 0), 0);
+  const cashVal = fundStore[CASH_IDX]?.cash || 0;
+  return (fundVal || 0) + (usMvThb || 0) + (cashVal || 0);
+}
+
+function fireDirty() {
+  const dot = el('fire-dirty-dot');
+  if (dot) dot.style.display = '';
+}
+
+function saveFire() {
+  const data = {
+    portfolio: parseK(el('fire-portfolio')?.value || 0) || null,
+    expenses:  parseK(el('fire-expenses')?.value  || 0),
+    mom:       parseK(el('fire-mom')?.value       || 11000),
+    save:      parseK(el('fire-monthly-save')?.value || 0),
+    rate:      parseFloat(el('fire-rate')?.value  || 7),
+    age:       parseInt(el('fire-current-age')?.value || 30),
+  };
+  localStorage.setItem(FIRE_LS_KEY, JSON.stringify(data));
+  const dot = el('fire-dirty-dot');
+  if (dot) dot.style.display = 'none';
+}
+
+function resetFire() {
+  localStorage.removeItem(FIRE_LS_KEY);
+  const dot = el('fire-dirty-dot');
+  if (dot) dot.style.display = 'none';
+  initFire();
+}
+
+function fireSyncPortfolio() {
+  const pv  = _fireGetLivePortfolio();
+  const inp = el('fire-portfolio');
+  if (inp) { inp.value = Math.round(pv); fireDirty(); recalcFire(); }
+  const note = el('fire-portfolio-note');
+  if (note) note.textContent = 'ซิงค์แล้ว · ' + thb(pv);
+}
+
+function recalcFire() {
+  const portfolioInp = parseK(el('fire-portfolio')?.value || 0);
+  const current     = portfolioInp > 0 ? portfolioInp : _fireGetLivePortfolio();
+  const monthlyExp  = parseK(el('fire-expenses')?.value    || 0) || Math.round((_fixedAnn + _variableAnn) / 12);
+  const momPerm     = parseK(el('fire-mom')?.value         || 11000) || 11000;
+  const ratePct     = parseFloat(el('fire-rate')?.value    || 7)  || 7;
+  const monthlySave = parseK(el('fire-monthly-save')?.value || 0) || Math.round(inv_annual / 12);
+  const currentAge  = parseInt(el('fire-current-age')?.value || 30) || 30;
+
+  const totalMonthly = monthlyExp + momPerm;
+  const fireNumber   = totalMonthly * 12 * 25;
+  const rate         = ratePct / 100;
+
+  function _yearsTo(pv, target, save, r) {
+    let y = 0, p = pv;
+    while (p < target && y < 100) { p = p * (1 + r) + save * 12; y++; }
+    return { years: y, final: Math.round(p) };
+  }
+
+  const { years: yearsToFire } = _yearsTo(current, fireNumber, monthlySave, rate);
+  const firePct    = fireNumber > 0 ? Math.min(100, (current / fireNumber) * 100) : 0;
+  const curYear    = new Date().getFullYear();
+  const fireYear   = curYear + yearsToFire;
+  const coastFire  = fireNumber / Math.pow(1 + rate, Math.max(1, yearsToFire));
+  const coastDone  = current >= coastFire;
+
+  // ── KPIs ───────────────────────────────────────────────────
+  el('fire-target').textContent      = thb(fireNumber);
+  el('fire-target-note').textContent = `${thb(totalMonthly)}/เดือน × 12 × 25`;
+  el('fire-current').textContent     = thb(current);
+  el('fire-pct').textContent         = `${firePct.toFixed(1)}% ของ FIRE`;
+  el('fire-years').textContent       = yearsToFire >= 100 ? '> 100 ปี' : `${yearsToFire} ปี`;
+  el('fire-year-target').textContent = yearsToFire < 100 ? `ปี ${fireYear}  (อายุ ~${currentAge + yearsToFire})` : 'เพิ่มการออม';
+  el('coast-fire-num').textContent   = thb(coastFire);
+  el('coast-fire-num').className     = 'kpi-num' + (coastDone ? ' g' : '');
+  el('coast-fire-note').textContent  = coastDone ? '✅ Coast FIRE แล้ว!' : `ขาดอีก ${thb(coastFire - current)}`;
+
+  // ── Progress bar ───────────────────────────────────────────
+  const barPct = firePct.toFixed(1);
+  el('fire-progress-bar').style.width = barPct + '%';
+  el('fire-pct-label').textContent    = barPct + '%';
+  el('fire-half-label').textContent   = `50% · ${thb(fireNumber / 2)}`;
+  el('fire-target-small').textContent = `FIRE: ${thb(fireNumber)}`;
+
+  // ── Chart, Scenarios, Milestones ───────────────────────────
+  _buildFireChart(current, fireNumber, monthlySave, rate, curYear);
+  _buildFireScenarios(current, fireNumber, monthlySave, currentAge, curYear);
+  _buildFireMilestones(current, fireNumber, monthlySave, rate, currentAge, curYear);
+
+  // ── Asset Liberty Status Card ───────────────────────────────
+  renderFireAssetLiberty(current, monthlyExp, fireNumber);
+}
+
+function _buildFireChart(current, target, monthlySave, baseRate, curYear) {
+  const scenarios = [
+    { r: 0.05, label: 'Conservative 5%', color: '#94a3b8', dash: [5,3], fill: false, bw: 1.5 },
+    { r: baseRate, label: `Base ${(baseRate*100).toFixed(0)}%`, color: '#1d4ed8', dash: [], fill: true, bw: 2.5 },
+    { r: 0.09, label: 'Optimistic 9%',  color: '#059669', dash: [5,3], fill: false, bw: 1.5 },
+  ];
+  const maxY = 35;
+  const labels = Array.from({length: maxY + 1}, (_, i) => curYear + i);
+
+  const datasets = scenarios.map(sc => {
+    let p = current;
+    const data = Array.from({length: maxY + 1}, () => { const v = Math.round(p); p = p*(1+sc.r)+monthlySave*12; return v; });
+    return { label: sc.label, data, borderColor: sc.color,
+      backgroundColor: sc.fill ? 'rgba(29,78,216,.06)' : 'transparent',
+      borderWidth: sc.bw, fill: sc.fill, tension: .35, pointRadius: 0, borderDash: sc.dash };
+  });
+  datasets.push({ label: 'FIRE Target', data: new Array(maxY+1).fill(Math.round(target)),
+    borderColor: '#ef4444', borderDash: [6,3], borderWidth: 1.5, pointRadius: 0, fill: false, tension: 0 });
+
+  if (_fireChart) { _fireChart.destroy(); _fireChart = null; }
+  _fireChart = new Chart(el('fire-chart'), {
+    type: 'line', data: { labels, datasets },
+    options: { responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        y: { grid: { color: gridColor }, ticks: { callback: tickCb } },
+        x: { grid: { color: gridColor }, ticks: { maxTicksLimit: 12 } }
+      },
+      plugins: { legend: { position: 'top', align: 'start' },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${thb(ctx.parsed.y)}` } } }
+    }
+  });
+}
+
+function _buildFireScenarios(current, target, monthlySave, currentAge, curYear) {
+  const defs = [
+    { r: 0.05, name: 'Conservative', sub: '5% / ปี', color: '#64748b' },
+    { r: 0.07, name: 'Base Case',    sub: '7% / ปี', color: '#1d4ed8' },
+    { r: 0.09, name: 'Optimistic',   sub: '9% / ปี', color: '#059669' },
+  ];
+  const box = el('fire-scenarios');
+  if (!box) return;
+  box.innerHTML = defs.map(sc => {
+    let y = 0, p = current;
+    while (p < target && y < 100) { p = p*(1+sc.r)+monthlySave*12; y++; }
+    return `<div class="card" style="margin:0;border-top:3px solid ${sc.color}">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:${sc.color};margin-bottom:8px">${sc.name}</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">${sc.sub}</div>
+      <div style="font-size:32px;font-weight:800;letter-spacing:-.5px;color:var(--txt);margin-bottom:2px">${y>=100?'∞':y+' ปี'}</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:14px">${y<100?'FIRE ปี '+(curYear+y):'ออมไม่พอ'}</div>
+      <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px;font-size:12px">
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--muted)">อายุที่ FIRE</span>
+          <span style="font-weight:700">${y<100?currentAge+y+' ปี':'—'}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--muted)">มูลค่า ณ FIRE</span>
+          <span style="font-weight:700">${y<100?thb(Math.round(p)):'—'}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function _buildFireMilestones(current, target, monthlySave, rate, currentAge, curYear) {
+  const pts = [1e6, 3e6, 5e6, 10e6, 20e6];
+  const pctPts = [0.25, 0.5, 0.75, 1.0].map(f => Math.round(target * f));
+  const all = [...new Set([...pts, ...pctPts].map(Math.round))].sort((a,b)=>a-b).filter(m => m > 0);
+
+  const reached = {};
+  let p = current, y = 0;
+  // Mark already-reached milestones
+  all.forEach(m => { if (p >= m) reached[m] = { year: curYear, age: currentAge, pf: Math.round(p), done: true }; });
+  while (y < 100) {
+    p = p*(1+rate)+monthlySave*12; y++;
+    all.forEach(m => { if (!reached[m] && p >= m) reached[m] = { year: curYear+y, age: currentAge+y, pf: Math.round(p) }; });
+  }
+
+  const box = el('fire-milestones');
+  if (!box) return;
+  const rows = all.map(m => {
+    const r = reached[m];
+    const pct = (m/target*100).toFixed(0);
+    const isTarget = m === Math.round(target);
+    const isFracPt = pctPts.includes(m) && !isTarget;
+    const label = isTarget ? '🏔 FIRE Target' :
+                  m === Math.round(target*0.75) ? '75% FIRE' :
+                  m === Math.round(target*0.5)  ? '50% FIRE' :
+                  m === Math.round(target*0.25) ? '25% FIRE' : thb(m);
+    const rowCls = isTarget ? ' class="fire-row"' : '';
+    const alrdy = r?.done ? ' ✅' : '';
+    return `<tr${rowCls}>
+      <td>${label}${alrdy}</td>
+      <td>${pct}%</td>
+      <td>${r ? (r.done ? 'แล้ว ✅' : 'ปี '+r.year) : '—'}</td>
+      <td>${r ? (r.done ? currentAge+' (ปัจจุบัน)' : 'อายุ '+r.age) : '—'}</td>
+      <td style="font-family:'Inter',monospace">${r ? thb(r.pf) : '—'}</td>
+    </tr>`;
+  }).join('');
+
+  box.innerHTML = `<table class="fire-milestone-tbl">
+    <thead><tr>
+      <th>Milestone</th><th>% ของ FIRE</th><th>ปีที่ถึง</th><th>อายุ</th><th>มูลค่าพอร์ต</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+function initFire() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(FIRE_LS_KEY) || '{}'); } catch(e) {}
+  const live = _fireGetLivePortfolio();
+  const set  = (id, val) => { const e = el(id); if (e && val != null) e.value = val; };
+  // text inputs with comma formatting
+  fmtFireVal('fire-portfolio',    saved.portfolio ?? Math.round(live));
+  fmtFireVal('fire-expenses',     saved.expenses  ?? Math.round((_fixedAnn + _variableAnn) / 12));
+  fmtFireVal('fire-mom',          saved.mom       ?? 11000);
+  fmtFireVal('fire-monthly-save', saved.save      ?? Math.round(inv_annual / 12));
+  // plain number inputs
+  set('fire-rate',         saved.rate ?? 7);
+  set('fire-current-age',  saved.age  ?? 30);
+  recalcFire();
+}
+
+// Init FIRE when tab is clicked
+document.querySelector('.tab[data-tab="fire"]').addEventListener('click', () => {
+  setTimeout(recalcFire, 50); // re-render chart after panel becomes visible
+});
+initFire();
+</script>
+</body>
+</html>
